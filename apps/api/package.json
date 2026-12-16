@@ -33,7 +33,7 @@
     "@anthropic-ai/sdk": "^0.86.1",
     "@aws-sdk/client-s3": "^3.1041.0",
     "@aws-sdk/s3-request-presigner": "^3.1041.0",
-    "@clerk/backend": "^3.4.4",
+    "@clerk/backend": "^3.39.1",
     "@electric-sql/pglite": "^0.5.8",
     "@nestjs/common": "^12.3.2",
     "@nestjs/core": "^12.3.2",
