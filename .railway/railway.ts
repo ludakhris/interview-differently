@@ -121,7 +121,13 @@ export default defineRailway((ctx) => {
       watchPatterns: ['apps/api/**', 'packages/types/**'],
     },
     start: 'npx prisma migrate deploy && npm run db:seed && node dist/main.js',
-    deploy: { restartPolicyMaxRetries: 3 },
+    deploy: {
+      restartPolicyMaxRetries: 3,
+      // Railway keeps the old container serving until the new one answers here. Without it, traffic moves as soon
+      // as the new container starts, and requests get 502s while migrations and the seed run.
+      healthcheckPath: '/api/health',
+      healthcheckTimeout: 300,
+    },
     replicas: { 'us-east4-eqdc4a': 1 },
     domains: ['api.interviewdifferently.com'],
     env: {
