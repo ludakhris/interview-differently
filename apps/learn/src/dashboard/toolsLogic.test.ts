@@ -78,7 +78,13 @@ describe('workspace picker', () => {
     const p = pickable(all)
     const agency = p.find((w) => w.id === 'a2')!
     expect(toggleWorkspace(['p1', 'p3'], agency, p)).toEqual(['p3', 'a2'])
-    expect(toggleWorkspace(['a2'], p.find((w) => w.id === 'p2')!, p)).toEqual(['a2'])
+    expect(
+      toggleWorkspace(
+        ['a2'],
+        p.find((w) => w.id === 'p2')!,
+        p
+      )
+    ).toEqual(['a2'])
     expect(toggleWorkspace(['a2'], agency, p)).toEqual([])
   })
 

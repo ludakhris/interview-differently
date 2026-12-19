@@ -525,9 +525,7 @@ export class AssessmentsService {
         const students = people.map((p) => {
           const a = byUser.get(p.id)
           const status = (!a ? 'not_started' : a.submittedAt ? 'submitted' : 'in_progress') as
-            | 'not_started'
-            | 'submitted'
-            | 'in_progress'
+            'not_started' | 'submitted' | 'in_progress'
           return {
             userId: p.id,
             name: p.displayName ?? p.email ?? p.id,

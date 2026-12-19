@@ -9,19 +9,9 @@
 // ── Audit log ───────────────────────────────────────────────────────────────
 
 export type DataAccessResource =
-  | 'note'
-  | 'support_item'
-  | 'compensation'
-  | 'resume'
-  | 'talent_profile'
+  'note' | 'support_item' | 'compensation' | 'resume' | 'talent_profile'
 export type DataAccessAction =
-  | 'read'
-  | 'list'
-  | 'create'
-  | 'update'
-  | 'delete'
-  | 'export'
-  | 'download'
+  'read' | 'list' | 'create' | 'update' | 'delete' | 'export' | 'download'
 
 /** One audited access. Holds no note text, compensation value or file content. */
 export interface DataAccessLogRow {
@@ -119,13 +109,7 @@ export interface NoteInput {
 
 export type SupportStatus = 'open' | 'in_progress' | 'resolved' | 'cancelled'
 export type SupportCategory =
-  | 'transportation'
-  | 'childcare'
-  | 'housing'
-  | 'technology'
-  | 'financial'
-  | 'health'
-  | 'other'
+  'transportation' | 'childcare' | 'housing' | 'technology' | 'financial' | 'health' | 'other'
 
 export interface SupportItemDto {
   id: string
@@ -167,13 +151,7 @@ export interface SupportItemInput {
 // ── Talent profile (the learner's own data, one per person) ─────────────────
 
 export type EducationLevel =
-  | 'high_school'
-  | 'some_college'
-  | 'associate'
-  | 'bachelor'
-  | 'master'
-  | 'doctorate'
-  | 'other'
+  'high_school' | 'some_college' | 'associate' | 'bachelor' | 'master' | 'doctorate' | 'other'
 
 export interface ResumeInfo {
   name: string

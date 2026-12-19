@@ -37,29 +37,25 @@ export function mergeFeed(
   cohortNames: Record<string, string> = {}
 ): FeedItem[] {
   const items: FeedItem[] = [
-    ...(participant ?? []).map(
-      (n): FeedItem => ({
-        kind: 'note',
-        id: n.id,
-        tag: cohortTag(n.cohortId, cohortNames),
-        at: n.createdAt,
-        author: n.authorName,
-        body: n.body,
-      })
-    ),
-    ...attendance.map(
-      (n): FeedItem => ({
-        kind: 'attendance',
-        id: `attendance-${n.sessionId}`,
-        tag: n.cohortName,
-        at: n.markedAt,
-        author: n.markedBy,
-        body: n.note,
-        sessionId: n.sessionId,
-        sessionTitle: n.sessionTitle,
-        startsAt: n.startsAt,
-      })
-    ),
+    ...(participant ?? []).map((n): FeedItem => ({
+      kind: 'note',
+      id: n.id,
+      tag: cohortTag(n.cohortId, cohortNames),
+      at: n.createdAt,
+      author: n.authorName,
+      body: n.body,
+    })),
+    ...attendance.map((n): FeedItem => ({
+      kind: 'attendance',
+      id: `attendance-${n.sessionId}`,
+      tag: n.cohortName,
+      at: n.markedAt,
+      author: n.markedBy,
+      body: n.note,
+      sessionId: n.sessionId,
+      sessionTitle: n.sessionTitle,
+      startsAt: n.startsAt,
+    })),
   ]
   return items.sort((a, b) => b.at.localeCompare(a.at))
 }

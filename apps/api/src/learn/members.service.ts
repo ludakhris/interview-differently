@@ -32,8 +32,7 @@ export interface WorkspaceInvite {
 }
 
 export type GrantResult =
-  | { status: 'added'; member: WorkspaceMember }
-  | { status: 'invited'; invite: WorkspaceInvite }
+  { status: 'added'; member: WorkspaceMember } | { status: 'invited'; invite: WorkspaceInvite }
 
 /** The institution kinds each role may be held at. */
 const KINDS: Record<Role, string[]> = {

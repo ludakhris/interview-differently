@@ -26,9 +26,7 @@ const recommendationColor: Record<string, string> = {
 }
 
 type MediaState =
-  | { status: 'loading' }
-  | { status: 'ready'; url: string }
-  | { status: 'error'; message: string }
+  { status: 'loading' } | { status: 'ready'; url: string } | { status: 'error'; message: string }
 
 export function ImmersiveFeedbackPage() {
   const { scenarioId, sessionId } = useParams<{ scenarioId: string; sessionId: string }>()

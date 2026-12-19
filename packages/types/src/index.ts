@@ -298,11 +298,7 @@ export interface ScenarioPhase {
 // reused across phases without duplication.
 
 export type ExhibitKind =
-  | 'data-table'
-  | 'profit-tree'
-  | 'segmentation-matrix'
-  | 'chart'
-  | 'text-exhibit'
+  'data-table' | 'profit-tree' | 'segmentation-matrix' | 'chart' | 'text-exhibit'
 
 interface ExhibitBase {
   id: string // stable exhibit id, e.g. 'rural-population-table'
@@ -402,11 +398,7 @@ export interface TextExhibit extends ExhibitBase {
 }
 
 export type Exhibit =
-  | DataTableExhibit
-  | ProfitTreeExhibit
-  | SegmentationMatrixExhibit
-  | ChartExhibit
-  | TextExhibit
+  DataTableExhibit | ProfitTreeExhibit | SegmentationMatrixExhibit | ChartExhibit | TextExhibit
 
 // ── Quantitative answers ──────────────────────────────────────────────────────
 //

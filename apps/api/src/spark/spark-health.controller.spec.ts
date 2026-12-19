@@ -24,14 +24,12 @@ function setup({ ai = true, url = 'https://spark.example.test/' as string | null
   if (url === null) delete process.env.SPARK_WEB_URL
   else process.env.SPARK_WEB_URL = url
   const log = {
-    recent: jest.fn(
-      async (): Promise<RecentFailures> => ({
-        status: 'ok',
-        failures: 0,
-        windowMinutes: 15,
-        latest: null,
-      })
-    ),
+    recent: jest.fn(async (): Promise<RecentFailures> => ({
+      status: 'ok',
+      failures: 0,
+      windowMinutes: 15,
+      latest: null,
+    })),
     history: jest.fn(async () => quiet),
   }
   const spark = { aiConfigured: jest.fn(() => ai) }

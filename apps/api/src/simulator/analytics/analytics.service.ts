@@ -540,8 +540,7 @@ export class AnalyticsService {
       assessments: assessmentAttempts.map((a) => {
         const scores =
           (a.sectionScores as unknown as
-            | { sectionId: string; title: string; correct: number; total: number }[]
-            | null) ?? []
+            { sectionId: string; title: string; correct: number; total: number }[] | null) ?? []
         const correct = scores.reduce((n, x) => n + x.correct, 0)
         const total = scores.reduce((n, x) => n + x.total, 0)
         return {

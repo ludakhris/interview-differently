@@ -14,13 +14,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
  * the parent — caller knows what's shipped.
  */
 export type AnalyticsTab =
-  | 'overview'
-  | 'engagement'
-  | 'heatmap'
-  | 'assessments'
-  | 'students'
-  | 'sandbox'
-  | 'activity'
+  'overview' | 'engagement' | 'heatmap' | 'assessments' | 'students' | 'sandbox' | 'activity'
 
 const ALL_TABS: Array<{ key: AnalyticsTab; label: string; suffix: string }> = [
   { key: 'overview', label: 'Overview', suffix: '/analytics' },

@@ -31,8 +31,7 @@ export interface QueryResult {
  * of time): nobody's query is at fault, so the answer must not be scored.
  */
 export type QueryOutcome =
-  | { ok: true; result: QueryResult }
-  | { ok: false; error: string; stopped?: true; infra?: true }
+  { ok: true; result: QueryResult } | { ok: false; error: string; stopped?: true; infra?: true }
 
 // Grading cap — a runaway cartesian join shouldn't take the API down.
 export const GRADE_ROW_CAP = 5000

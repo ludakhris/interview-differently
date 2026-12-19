@@ -38,5 +38,4 @@ export interface LessonEventInput {
 
 /** Messages the embedded player posts to the LMS page around it (window.parent). */
 export type LessonFrameMessage =
-  | { subject: 'spark.lesson.finished' }
-  | { subject: 'spark.lesson.resize'; height: number }
+  { subject: 'spark.lesson.finished' } | { subject: 'spark.lesson.resize'; height: number }
