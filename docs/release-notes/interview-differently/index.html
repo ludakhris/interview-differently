@@ -21,280 +21,387 @@
       content="interview/differently: Practice the real job before the interview."
     />
     <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
     <!--
-  Interview Differently's own release notes, published at interviewdifferently.com/release-notes/
-  by the web build (apps/web/vite.config.ts). Learn Differently's are one folder up.
-
-  HOW TO ADD AN ENTRY
-  1. Copy one <article class="entry"> block (keep data-short = the short name and data-summary = one sentence: the timeline reads them) and paste it at the TOP of <main id="entries"> (newest first).
-  2. Set data-status to "review" or "shipped", the date, title, the two or three plain sentences, the
-     "Good to know" points, links, and screenshots. Screenshots live in docs/screenshots/<feature>/
-     (reference them as ../../screenshots/<feature>/NN-name.png). Use fictional data only.
-  3. When an entry that was "In review" ships, change its status chip and data-status.
-  This repo is public: no production configuration, contacts, funding or procurement details here.
+  HOW TO ADD AN ENTRY (the full rules are in the release-notes skill; this is the short version)
+  1. Ask the owner first: an entry goes in only when they say yes, and never for Delaware or compliance work,
+     marketing pages, fixes or wording.
+  2. Copy one <article class="entry"> block and paste it at the TOP of its month's <section class="month">
+     (newest first). A new month gets a new <section class="month" id="YYYY-MM"> with its <h2>, above the
+     others, and a link in "Jump to".
+  3. Keep every part, in this order: the date (<time>), the tags (New or Improved, then one area), the title,
+     a one-line pitch with a concrete example, "How it works" (3 or 4 points), "Where to find it" (the path a
+     person takes, joined with ›, in the names the screens use today) and exactly one picture with a caption.
+     Set data-area (id (the only area on this page)) and data-kind (new or improved); the area chips
+     count and filter by them, so update a chip's count when you add an entry. No "Paid feature" tag: the
+     whole product is paid.
+  4. The picture is docs/screenshots/<feature>/release-note.png: 1600 x 1000 (16:10), taken at 1280 px wide
+     on fictional data, cropped to the card that changed and centred on the page colour. Reference it as
+     ../../screenshots/<feature>/release-note.png.
+  Publishing: the Interview Differently web build (apps/web/vite.config.ts) copies it, ../release-notes.js and the
+     screenshots it links, and publishes it at /release-notes/ on interviewdifferently.com.
+  The repository is public: fictional people and data only, no production configuration, contacts or
+  funding details, and no competitor named.
 -->
     <style>
+      /* The product's palette and face, from its own site. */
       :root {
-        --bg: #f6f6f4;
-        --card: #fff;
         --ink: #14213a;
-        --soft: #3d4556;
+        --muted: #3d4556;
+        --paper: #f6f6f4;
+        --surface: #ffffff;
+        --pale: #f0f5fe;
         --line: #e3e5ea;
         --accent: #2563eb;
-        --ok: #176b2c;
-        --ok-bg: #e4f4e8;
-        --rev: #8a5a00;
-        --rev-bg: #fff2d6;
-      }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #0f1a30;
-          --card: #14213a;
-          --ink: #e8eaee;
-          --soft: #9aa6bd;
-          --line: #26365a;
-          --accent: #9fc2ff;
-          --ok: #7fd49a;
-          --ok-bg: #173a22;
-          --rev: #f1c46a;
-          --rev-bg: #3b2f12;
-        }
+        --radius: 12px;
       }
       * {
         box-sizing: border-box;
       }
+      html {
+        scroll-padding-top: 16px;
+      }
       body {
         margin: 0;
-        background: var(--bg);
+        background: var(--paper);
         color: var(--ink);
         font:
-          16px/1.55 Inter,
+          15px/1.5 Inter,
           system-ui,
-          -apple-system,
-          'Segoe UI',
           sans-serif;
+        -webkit-font-smoothing: antialiased;
       }
-      header,
-      main,
-      footer {
-        max-width: 1180px;
+      a {
+        color: var(--accent);
+      }
+      :focus-visible {
+        outline: 2px solid var(--ink);
+        outline-offset: 3px;
+      }
+      .wrap {
+        max-width: 1240px;
         margin: 0 auto;
-        padding: 0 24px;
-      }
-      header {
-        padding-top: 40px;
-        padding-bottom: 8px;
-      }
-      h1 {
-        margin: 0 0 6px;
-        font-size: 32px;
-        line-height: 1.15;
-      }
-      .lede {
-        margin: 0;
-        color: var(--soft);
-      }
-      .tools {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin: 22px 0 6px;
-      }
-      .tools button {
-        border: 1px solid var(--line);
-        background: var(--card);
-        color: var(--ink);
-        border-radius: 999px;
-        padding: 7px 14px;
-        font: inherit;
-        font-size: 14px;
-        cursor: pointer;
-      }
-      .tools button[aria-pressed='true'] {
-        background: var(--accent);
-        border-color: var(--accent);
-        color: var(--bg);
-        font-weight: 600;
-      }
-      nav.timeline ol {
-        list-style: none;
-        margin: 26px 0 0;
-        padding: 0 0 0 24px;
-        border-left: 2px solid var(--line);
-      }
-      .tl-day {
-        position: relative;
-        margin: 22px 0 8px;
-        font-size: 13px;
-        font-weight: 700;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: var(--soft);
-      }
-      .tl-day:first-child {
-        margin-top: 0;
-      }
-      .tl-day::before {
-        content: '';
-        position: absolute;
-        left: -33px;
-        top: 1px;
-        width: 14px;
-        height: 14px;
-        border-radius: 50%;
-        background: var(--accent);
-        border: 3px solid var(--bg);
-      }
-      .tl-item {
-        position: relative;
-        margin: 0 0 6px;
-        font-size: 15px;
-        line-height: 1.4;
-        display: grid;
-        grid-template-columns: 270px 92px minmax(0, 1fr);
-        align-items: baseline;
-        column-gap: 12px;
-      }
-      .tl-item::before {
-        content: '';
-        position: absolute;
-        left: -30px;
-        top: 6px;
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background: var(--ok);
-      }
-      .tl-item[data-status='review']::before {
-        background: var(--rev);
-      }
-      .tl-item a {
-        font-weight: 600;
-        color: var(--accent);
-        text-decoration: none;
-      }
-      .tl-item a:hover {
-        text-decoration: underline;
-      }
-      .tl-item .chip {
-        justify-self: start;
-        margin: 0;
-        vertical-align: baseline;
-      }
-      .tl-item .tl-sum {
-        color: var(--soft);
-        font-size: 14px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      @media (max-width: 860px) {
-        .tl-item {
-          grid-template-columns: minmax(0, 1fr) auto;
-          row-gap: 0;
-          margin-bottom: 10px;
-        }
-        .tl-item .tl-sum {
-          grid-column: 1 / -1;
-          white-space: normal;
-        }
-      }
-      .tl-month {
-        position: relative;
-        margin: 14px 0 8px;
-      }
-      .tl-month > details > summary {
-        cursor: pointer;
-        list-style: none;
-        font-size: 13px;
-        font-weight: 700;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: var(--soft);
-      }
-      .tl-month > details > summary::-webkit-details-marker {
-        display: none;
-      }
-      .tl-month > details > summary::before {
-        content: '\25b8';
-        display: inline-block;
-        margin-right: 8px;
-        color: var(--accent);
-        transition: transform 0.15s;
-      }
-      .tl-month > details[open] > summary::before {
-        transform: rotate(90deg);
-      }
-      .tl-month > details > summary small {
-        font-weight: 400;
-        letter-spacing: 0;
-        text-transform: none;
-        margin-left: 6px;
-      }
-      .tl-month ol {
-        list-style: none;
-        margin: 10px 0 0;
-        padding: 0;
-      }
-      .tl-month .tl-day {
-        margin-top: 14px;
-      }
-      .tl-month .tl-day::before {
-        left: -33px;
-      }
-      .search {
-        display: block;
-        width: 100%;
-        max-width: 420px;
-        margin: 12px 0 0;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        padding: 9px 12px;
-        background: var(--card);
-        color: var(--ink);
-        font: inherit;
-        font-size: 15px;
-      }
-      .empty-note {
-        margin: 24px 0;
-        color: var(--soft);
+        padding: 0 32px;
       }
       .top {
-        display: block;
-        margin-top: 18px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--line);
       }
-      .find {
+      .bar {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 10px 16px;
-        padding: 0;
-        border: 0;
-        background: none;
+        justify-content: space-between;
+        gap: 12px 32px;
+        padding-top: 22px;
+        padding-bottom: 22px;
       }
-      .find h2 {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip: rect(0 0 0 0);
-        white-space: nowrap;
+      .brand {
+        display: inline-flex;
+        min-height: 44px;
+        align-items: center;
+        gap: 10px;
+        color: var(--ink);
+        text-decoration: none;
       }
-      .find .tools {
+      .wordmark {
+        font-family: Inter, system-ui, sans-serif;
+        font-weight: 800;
+        font-size: 20px;
+        letter-spacing: -0.02em;
+      }
+      .mark {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: var(--accent);
+        box-shadow:
+          inset 0 0 0 6px var(--paper),
+          inset 0 0 0 9px var(--ink);
+      }
+      .wordmark span {
+        color: var(--accent);
+      }
+      .bar nav a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        color: var(--ink);
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .bar nav a:hover {
+        color: var(--accent);
+      }
+      h1,
+      h2,
+      h3 {
+        font-family: Inter, system-ui, sans-serif;
+        color: var(--ink);
+      }
+      header.page {
+        padding-top: 28px;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-weight: 800;
+        font-size: 28px;
+        line-height: 1.2;
+        letter-spacing: -0.02em;
+      }
+      .lede {
         margin: 0;
+        color: var(--muted);
       }
-      .find .search {
+      /* Shortcuts: area chips with counts (pick one or more), month links and a search. */
+      .find {
+        margin-top: 18px;
+        display: grid;
+        gap: 12px;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .chips button {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 44px;
+        padding: 6px 14px;
+        border: 1px solid var(--accent);
+        border-radius: 999px;
+        background: var(--surface);
+        color: var(--accent);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .chips button span {
+        font-weight: 500;
+      }
+      .chips button[aria-pressed='true'] {
+        background: var(--accent);
+        color: #fff;
+      }
+      .find-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 20px;
+      }
+      .search {
         width: 280px;
         max-width: 100%;
-        margin: 0;
-      }
-      .counts {
-        margin: 0;
+        min-height: 44px;
+        padding: 9px 12px;
+        border: 1px solid var(--muted);
+        border-radius: var(--radius);
+        background: var(--surface);
+        color: var(--ink);
+        font: inherit;
         font-size: 14px;
-        color: var(--soft);
       }
-      .shots a {
+      .jump {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 16px;
+        font-size: 14px;
+      }
+      .jump strong {
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .jump a {
+        display: inline-block;
+        padding: 12px 0;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .jump a:hover {
+        text-decoration: underline;
+      }
+      main {
+        padding-top: 8px;
+        padding-bottom: 64px;
+      }
+      .empty-note {
+        margin: 24px 0;
+        color: var(--muted);
+      }
+      .month > h2 {
+        margin: 32px 0 4px;
+        font-size: 13px;
+        font-family: inherit;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .month[hidden],
+      .entry[hidden] {
+        display: none;
+      }
+      /* One entry: the date in its own column, then the card (text beside the picture on a wide screen). */
+      .entry {
+        display: grid;
+        grid-template-columns: 96px minmax(0, 1fr);
+        gap: 24px;
+        margin: 16px 0;
+      }
+      .when {
+        padding-top: 18px;
+        text-align: right;
+      }
+      .when time {
+        display: block;
+        font-family: Inter, system-ui, sans-serif;
+        font-weight: 800;
+        font-size: 18px;
+        line-height: 1.2;
+      }
+      .when span {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .card {
+        display: grid;
+        gap: 18px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 20px 24px 22px;
+      }
+      .text {
+        max-width: 720px;
+      }
+      .shot {
+        max-width: 880px;
+      }
+      .tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .tag.kind-new {
+        background: var(--accent);
+        color: #fff;
+      }
+      .tag.kind-improved {
+        border: 1px solid var(--accent);
+        color: var(--accent);
+        padding: 1px 9px;
+      }
+      .tag.area {
+        background: var(--pale);
+        color: var(--accent);
+      }
+      .card h3 {
+        margin: 10px 0 4px;
+        font-weight: 700;
+        font-size: 21px;
+        line-height: 1.25;
+      }
+      .pitch {
+        margin: 0 0 12px;
+        font-size: 16px;
+      }
+      .card h4 {
+        margin: 0 0 4px;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .card ul {
+        margin: 0 0 14px;
+        padding-left: 20px;
+      }
+      .card li {
+        margin-bottom: 4px;
+      }
+      .where {
+        margin: 0;
+        padding: 12px 16px;
+        border-radius: var(--radius);
+        background: var(--pale);
+        font-size: 14px;
+      }
+      .where strong {
+        display: block;
+        margin-bottom: 2px;
+        color: var(--accent);
+      }
+      .where span[aria-hidden] {
+        margin: 0 4px;
+        color: var(--muted);
+      }
+      /* The one picture: a fixed 16:10 browser-style frame, the same on every entry. */
+      .shot {
+        margin: 0;
+      }
+      .shot a {
+        display: block;
         cursor: zoom-in;
+        text-decoration: none;
+      }
+      .frame {
+        display: block;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+        background: var(--paper);
+      }
+      .frame::before {
+        content: '';
+        display: block;
+        height: 22px;
+        border-bottom: 1px solid var(--line);
+        background:
+          radial-gradient(circle, #d5dbe0 4px, transparent 4.5px) 10px 50% / 14px 14px no-repeat,
+          radial-gradient(circle, #d5dbe0 4px, transparent 4.5px) 26px 50% / 14px 14px no-repeat,
+          radial-gradient(circle, #d5dbe0 4px, transparent 4.5px) 42px 50% / 14px 14px no-repeat,
+          var(--surface);
+      }
+      .frame img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16 / 10;
+        object-fit: contain;
+      }
+      .shot figcaption {
+        margin-top: 6px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      footer {
+        padding-bottom: 40px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      footer a {
+        display: inline-block;
+        padding: 12px 0;
       }
       .lb {
         position: fixed;
@@ -302,7 +409,7 @@
         z-index: 50;
         display: grid;
         grid-template-rows: 1fr auto;
-        background: rgba(8, 12, 18, 0.96);
+        background: rgba(11, 20, 32, 0.96);
         padding: 16px;
       }
       .lb[hidden] {
@@ -310,19 +417,19 @@
       }
       .lb-stage {
         display: grid;
-        grid-template-columns: auto 1fr auto;
-        align-items: center;
-        gap: 12px;
+        place-items: center;
         min-height: 0;
       }
       .lb-stage img {
-        justify-self: center;
         max-width: 100%;
-        max-height: calc(100vh - 150px);
+        max-height: calc(100vh - 110px);
         border-radius: 8px;
         background: #fff;
       }
-      .lb button {
+      .lb-close {
+        position: absolute;
+        top: 12px;
+        right: 12px;
         border: 0;
         border-radius: 999px;
         background: rgba(255, 255, 255, 0.16);
@@ -332,380 +439,191 @@
         font-size: 22px;
         cursor: pointer;
       }
-      .lb button:hover {
+      .lb-close:hover {
         background: rgba(255, 255, 255, 0.3);
-      }
-      .lb button:disabled {
-        opacity: 0.3;
-        cursor: default;
-      }
-      .lb-close {
-        position: absolute;
-        top: 12px;
-        right: 12px;
       }
       .lb-cap {
         text-align: center;
-        color: #e8eef5;
+        color: #f6f7f4;
         font-size: 15px;
         padding: 8px 56px 4px;
       }
-      .lb-cap small {
-        display: block;
-        color: #aebccb;
-        margin-top: 2px;
-      }
-      @media (max-width: 560px) {
-        .lb-stage {
-          grid-template-columns: 1fr;
+      @media (max-width: 640px) {
+        .wrap {
+          padding: 0 16px;
         }
-        .lb-prev,
-        .lb-next {
-          position: absolute;
-          bottom: 64px;
+        .bar {
+          padding-top: 14px;
+          padding-bottom: 14px;
         }
-        .lb-prev {
-          left: 16px;
-        }
-        .lb-next {
-          right: 16px;
-        }
-      }
-      main {
-        padding-top: 12px;
-        padding-bottom: 56px;
-      }
-      .entry {
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 14px;
-        padding: 22px 24px;
-        margin: 20px 0;
-      }
-      .entry[hidden] {
-        display: none;
-      }
-      .meta {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 10px;
-        margin-bottom: 4px;
-        font-size: 14px;
-        color: var(--soft);
-      }
-      .chip {
-        display: inline-block;
-        border-radius: 999px;
-        padding: 2px 10px;
-        font-size: 12px;
-        font-weight: 700;
-        letter-spacing: 0.02em;
-      }
-      .chip.shipped {
-        background: var(--ok-bg);
-        color: var(--ok);
-      }
-      .chip.review {
-        background: var(--rev-bg);
-        color: var(--rev);
-      }
-      .entry h2 {
-        margin: 2px 0 8px;
-        font-size: 22px;
-        line-height: 1.25;
-      }
-      .entry p {
-        margin: 0 0 10px;
-      }
-      .know {
-        margin: 12px 0 0;
-        padding: 10px 14px;
-        border-left: 4px solid var(--accent);
-        background: color-mix(in srgb, var(--accent) 8%, transparent);
-        border-radius: 0 8px 8px 0;
-        font-size: 15px;
-      }
-      .know strong {
-        display: block;
-        margin-bottom: 2px;
-      }
-      .know ul {
-        margin: 4px 0 0;
-        padding-left: 20px;
-      }
-      .links {
-        margin-top: 12px;
-        font-size: 14px;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px 16px;
-      }
-      .links a {
-        color: var(--accent);
-      }
-      .shots {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-        gap: 12px;
-        margin: 14px 0 0;
-      }
-      .shots figure {
-        margin: 0;
-      }
-      .shots img {
-        width: 100%;
-        height: auto;
-        display: block;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: #fff;
-      }
-      .shots figcaption {
-        margin-top: 5px;
-        font-size: 13px;
-        color: var(--soft);
-      }
-      footer {
-        padding-bottom: 40px;
-        color: var(--soft);
-        font-size: 14px;
-      }
-      a:focus-visible,
-      button:focus-visible {
-        outline: 3px solid var(--accent);
-        outline-offset: 2px;
-      }
-      @media (max-width: 560px) {
         h1 {
-          font-size: 26px;
+          font-size: 24px;
         }
         .entry {
-          padding: 18px 16px;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 6px;
+        }
+        .when {
+          padding-top: 0;
+          text-align: left;
+        }
+        .when time {
+          display: inline;
+          margin-right: 6px;
+          font-size: 15px;
+        }
+        .card {
+          padding: 16px;
         }
       }
-      .brand {
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-        margin-bottom: 24px;
-        color: var(--ink);
-        font-weight: 600;
-        font-size: 19px;
-        letter-spacing: -0.02em;
-        text-decoration: none;
-      }
-      .brand-mark {
-        width: 26px;
-        height: 26px;
-        border-radius: 50%;
-        background: #2563eb;
-        box-shadow:
-          inset 0 0 0 5px var(--bg),
-          inset 0 0 0 8px var(--ink);
-      }
-      .brand .slash {
-        color: #2563eb;
-      }
     </style>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap"
-      rel="stylesheet"
-    />
   </head>
   <body>
-    <header>
-      <a class="brand" href="/"
-        ><span class="brand-mark" aria-hidden="true"></span
-        ><span>interview<span class="slash">/</span>differently</span></a
-      >
+    <div class="top">
+      <div class="wrap bar">
+        <a class="brand" href="/">
+          <span class="mark" aria-hidden="true"></span>
+          <span class="wordmark">interview<span>/</span>differently</span>
+        </a>
+        <nav aria-label="Main"><a href="/">Back to Interview Differently</a></nav>
+      </div>
+    </div>
+
+    <header class="wrap page">
       <h1>Release notes</h1>
       <p class="lede">
-        What changed in Interview Differently, newest first. Plain words, with screenshots. All data
-        shown is fictional.
+        What changed in Interview Differently, newest first, in plain words. All people and data
+        shown are fictional.
       </p>
-      <div class="top">
-        <aside class="find" aria-label="Find updates">
-          <h2>Find an update</h2>
-          <div class="tools" role="group" aria-label="Filter entries">
-            <button type="button" data-filter="all" aria-pressed="true">All</button>
-            <button type="button" data-filter="review" aria-pressed="false">In review</button>
-            <button type="button" data-filter="shipped" aria-pressed="false">Shipped</button>
-          </div>
+      <div class="find" role="search" aria-label="Find an update">
+        <div class="find-row">
           <input
             class="search"
             id="q"
             type="search"
-            placeholder="Search, e.g. landing"
+            placeholder="Search, e.g. SQL"
             aria-label="Search updates"
           />
-          <p class="counts" id="counts"></p>
-        </aside>
-        <nav class="timeline" aria-label="Timeline"><ol id="toc"></ol></nav>
+          <nav class="jump" aria-label="Jump to a month">
+            <strong>Jump to</strong> <a href="#2026-11">November 2026</a>
+            <a href="#2026-04">April 2026</a>
+          </nav>
+        </div>
       </div>
     </header>
 
-    <main id="entries">
+    <main id="entries" class="wrap">
       <p class="empty-note" id="none" hidden>No updates match. Clear the search or choose All.</p>
-      <!-- ======================= SHIPPED (new look) ======================= -->
 
-      <article
-        class="entry"
-        id="new-look"
-        data-status="shipped"
-        data-short="A new look"
-        data-summary="Interview Differently has a new blue look, a new home page and a new logo, so it sits alongside Learn Differently as one family."
-      >
-        <div class="meta">
-          <span class="chip shipped">SHIPPED</span><time datetime="2026-11-07">Nov 7, 2026</time>
-        </div>
-        <h2>A new look for Interview Differently</h2>
-        <p>
-          Interview Differently now looks like the rest of the Learn Differently family: a light
-          page, deep navy text and one blue accent, with the simulations themselves shown as dark
-          panels. There is a new home page, a new logo, and a header and footer like Learn
-          Differently's.
-        </p>
-        <div class="know">
-          <strong>Good to know</strong>
-          <ul>
-            <li>Nothing about how simulations work, or how they are scored, has changed.</li>
-            <li>
-              When a course in Learn Differently opens a simulation, it still shows in that
-              organization's colours and logo.
-            </li>
-            <li>Administrators get an Admin toolbox page that leads to each admin tool.</li>
-          </ul>
-        </div>
-        <div class="shots">
-          <figure>
-            <a href="../../screenshots/id-rebrand/01-landing.png"
-              ><img
-                loading="lazy"
-                src="../../screenshots/id-rebrand/01-landing.png"
-                alt="The new Interview Differently home page: the headline Practice the real job before the interview, next to example simulation screens."
-            /></a>
-            <figcaption>The new home page.</figcaption>
-          </figure>
-          <figure>
-            <a href="../../screenshots/id-rebrand/07-admin-toolbox.png"
-              ><img
-                loading="lazy"
-                src="../../screenshots/id-rebrand/07-admin-toolbox.png"
-                alt="The Admin toolbox: one tile per admin tool"
-            /></a>
-            <figcaption>The Admin toolbox.</figcaption>
-          </figure>
-        </div>
-        <div class="links">
-          <a href="https://github.com/ludakhris/interview-differently/issues/104">Issue #104</a>
-        </div>
-      </article>
-
-      <!-- ======================= SHIPPED (launch) ======================= -->
-
-      <article
-        class="entry"
-        id="launch"
-        data-status="shipped"
-        data-short="Interview Differently launches"
-        data-summary="Practice the real job before the interview: AI simulations of real workplace decisions, scored on how you think."
-      >
-        <div class="meta">
-          <span class="chip shipped">SHIPPED</span><time datetime="2026-04-04">Apr 4, 2026</time>
-        </div>
-        <h2>Interview Differently launches</h2>
-        <p>
-          Interview Differently lets you practice the real job before the interview. Choose a
-          simulation track, read into a realistic workplace scenario, and make decisions step by
-          step. Every choice changes what happens next. At the end, AI scores how you handled it
-          across the skills that role needs, with written feedback on how you actually responded.
-        </p>
-        <div class="know">
-          <strong>What you can do</strong>
-          <ul>
-            <li>
-              Work through simulation tracks: business cases, data analytics, incident response,
-              business decisions, and risk and compliance.
-            </li>
-            <li>
-              Use the tools of the job inside each simulation: live monitors and charts in an
-              incident, exhibits and key data in a business case, and real SQL against a real
-              dataset in data analytics.
-            </li>
-            <li>
-              Read a briefing first: the situation, your role and what you will be evaluated on.
-            </li>
-            <li>Practice on your own in the SQL Sandbox, and take pre- and post-assessments.</li>
-            <li>
-              Build your own scenarios in the builder, or ask us for one with Request a scenario.
-            </li>
-          </ul>
-        </div>
-        <div class="shots">
-          <figure>
-            <a href="../../screenshots/id-rebrand/02-dashboard.png"
-              ><img
-                loading="lazy"
-                src="../../screenshots/id-rebrand/02-dashboard.png"
-                alt="The dashboard: simulation tracks, each with scenario cards and a Start link"
-            /></a>
-            <figcaption>Pick a track and a scenario.</figcaption>
-          </figure>
-          <figure>
-            <a href="../../screenshots/id-rebrand/03-briefing.png"
-              ><img
-                loading="lazy"
-                src="../../screenshots/id-rebrand/03-briefing.png"
-                alt="A briefing: the situation, your role, and what you will be evaluated on"
-            /></a>
-            <figcaption>Every simulation starts with a briefing.</figcaption>
-          </figure>
-          <figure>
-            <a href="../../screenshots/id-rebrand/04-incident.png"
-              ><img
-                loading="lazy"
-                src="../../screenshots/id-rebrand/04-incident.png"
-                alt="An incident response simulation: a live metrics console above the narrative and four choices"
-            /></a>
-            <figcaption>Incident response, with live monitors.</figcaption>
-          </figure>
-          <figure>
-            <a href="../../screenshots/id-rebrand/05-business-case.png"
-              ><img
-                loading="lazy"
-                src="../../screenshots/id-rebrand/05-business-case.png"
-                alt="A business case: a memo from the CFO, key data and the first decision"
-            /></a>
-            <figcaption>A business case with exhibits and key data.</figcaption>
-          </figure>
-          <figure>
-            <a href="../../screenshots/id-rebrand/08-data-analytics.png"
-              ><img
-                loading="lazy"
-                src="../../screenshots/id-rebrand/08-data-analytics.png"
-                alt="A data analytics simulation: a message from the marketing director and the data dictionary"
-            /></a>
-            <figcaption>Data analytics, answered with real SQL.</figcaption>
-          </figure>
-          <figure>
-            <a href="../../screenshots/id-rebrand/06-sql-sandbox.png"
-              ><img
-                loading="lazy"
-                src="../../screenshots/id-rebrand/06-sql-sandbox.png"
-                alt="The SQL Sandbox: a query in the editor and its results below"
-            /></a>
-            <figcaption>The SQL Sandbox.</figcaption>
-          </figure>
-        </div>
-        <p>Screenshots are shown in the November 2026 look. All data shown is fictional.</p>
-      </article>
+      <section class="month" id="2026-11" aria-labelledby="2026-11-h">
+        <h2 id="2026-11-h">November 2026</h2>
+        <article class="entry" id="new-look" data-area="id" data-kind="improved">
+          <div class="when"><time datetime="2026-11-07">Nov 7</time><span>2026</span></div>
+          <div class="card">
+            <div class="text">
+              <div class="tags">
+                <span class="tag kind-improved">Improved</span><span class="tag area">ID</span>
+              </div>
+              <h3>A new look for Interview Differently</h3>
+              <p class="pitch">
+                Interview Differently now looks like the rest of the Learn Differently family: a
+                light page, deep navy text and one blue accent.
+              </p>
+              <h4>How it works</h4>
+              <ul>
+                <li>
+                  There is a new home page, a new logo, and a header and footer like Learn
+                  Differently's.
+                </li>
+                <li>
+                  Simulations show as dark panels, and administrators get an Admin toolbox that
+                  leads to each tool.
+                </li>
+                <li>Nothing about how simulations work, or how they are scored, has changed.</li>
+                <li>
+                  When a course opens a simulation, it still shows in that organization's colours
+                  and logo.
+                </li>
+              </ul>
+              <p class="where">
+                <strong>Where to find it</strong> <span>interviewdifferently.com</span>
+              </p>
+            </div>
+            <figure class="shot">
+              <a href="../../screenshots/new-look/release-note.png"
+                ><span class="frame"
+                  ><img
+                    src="../../screenshots/new-look/release-note.png"
+                    alt="The new home page"
+                    loading="lazy"
+                    width="1600"
+                    height="1000" /></span
+              ></a>
+              <figcaption>The new home page</figcaption>
+            </figure>
+          </div>
+        </article>
+      </section>
+      <section class="month" id="2026-04" aria-labelledby="2026-04-h">
+        <h2 id="2026-04-h">April 2026</h2>
+        <article class="entry" id="launch" data-area="id" data-kind="new">
+          <div class="when"><time datetime="2026-04-04">Apr 4</time><span>2026</span></div>
+          <div class="card">
+            <div class="text">
+              <div class="tags">
+                <span class="tag kind-new">New</span><span class="tag area">ID</span>
+              </div>
+              <h3>Practice the real job before the interview</h3>
+              <p class="pitch">
+                Pick a track, read the briefing, and handle a production outage step by step; every
+                choice changes what happens next.
+              </p>
+              <h4>How it works</h4>
+              <ul>
+                <li>
+                  Tracks cover business cases, data analytics, incident response, business
+                  decisions, and risk and compliance.
+                </li>
+                <li>
+                  Each simulation has the tools of the job: live monitors in an incident, exhibits
+                  in a business case, real SQL against a real dataset in data analytics.
+                </li>
+                <li>
+                  At the end, AI scores how you handled it across the skills the role needs, with
+                  written feedback.
+                </li>
+                <li>
+                  Practise on your own in the SQL Sandbox, take pre- and post-assessments, or build
+                  your own scenarios.
+                </li>
+              </ul>
+              <p class="where">
+                <strong>Where to find it</strong> <span>Dashboard</span>
+                <span aria-hidden="true">›</span> <span>a track</span>
+                <span aria-hidden="true">›</span> <span>a scenario</span>
+              </p>
+            </div>
+            <figure class="shot">
+              <a href="../../screenshots/launch/release-note.png"
+                ><span class="frame"
+                  ><img
+                    src="../../screenshots/launch/release-note.png"
+                    alt="The dashboard: pick a track and a scenario"
+                    loading="lazy"
+                    width="1600"
+                    height="1000" /></span
+              ></a>
+              <figcaption>The dashboard: pick a track and a scenario</figcaption>
+            </figure>
+          </div>
+        </article>
+      </section>
     </main>
 
-    <footer>
-      <p>Add new entries at the top of the list. See the comment at the top of this file.</p>
+    <footer class="wrap">
+      <p>
+        <a href="/">Back to Interview Differently</a>
+      </p>
     </footer>
 
     <script src="../release-notes.js"></script>
