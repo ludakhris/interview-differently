@@ -101,7 +101,9 @@ export default defineRailway((ctx) => {
     alerts: { usage: { '100': {}, '80': {}, '95': {} } },
     allowOnlineResize: true,
     region: 'us-east4-eqdc4a',
-    sizeMB: 500,
+    // Production's database volume is 750 MB on Railway. Railway can grow a volume but never shrink it, so
+    // a smaller size here makes CI's `railway config apply` refuse the change and skip the API deploy.
+    sizeMB: 750,
   })
   const PostgresPITR = bucket('Postgres-PITR', { region: 'iad' })
   const interviewDifferently = service('interview-differently', {
