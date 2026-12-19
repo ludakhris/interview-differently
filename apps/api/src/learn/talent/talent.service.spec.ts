@@ -216,7 +216,10 @@ const prisma = {
       return row
     }),
     update: jest.fn(async ({ where, data }) =>
-      Object.assign(state.profiles.find((p) => p.userId === where.userId)!, data)
+      Object.assign(
+        state.profiles.find((p) => p.userId === where.userId)!,
+        data
+      )
     ),
   },
   profileShare: {

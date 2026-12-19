@@ -28,14 +28,12 @@ function setup(...answers: (object | Error)[]) {
     lastFailureAt: null,
   }
   const log = {
-    recent: jest.fn(
-      async (): Promise<RecentFailures> => ({
-        status: 'ok',
-        failures: 0,
-        windowMinutes: 15,
-        latest: null,
-      })
-    ),
+    recent: jest.fn(async (): Promise<RecentFailures> => ({
+      status: 'ok',
+      failures: 0,
+      windowMinutes: 15,
+      latest: null,
+    })),
     history: jest.fn(async () => quiet),
   }
   const s = new GradingHealthService(

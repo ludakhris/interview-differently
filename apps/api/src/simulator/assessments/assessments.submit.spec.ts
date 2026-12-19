@@ -55,9 +55,8 @@ function setup(answers: Record<string, string>) {
       update: jest.fn(async () => attempt),
     },
   }
-  const executeMany = jest.fn(
-    async (_setup: string, queries: string[]): Promise<QueryOutcome[]> =>
-      queries.map(() => result([[1]]))
+  const executeMany = jest.fn(async (_setup: string, queries: string[]): Promise<QueryOutcome[]> =>
+    queries.map(() => result([[1]]))
   )
   const svc = new AssessmentsService(prisma as never, {} as never, { executeMany } as never)
   return { svc, executeMany, prisma }

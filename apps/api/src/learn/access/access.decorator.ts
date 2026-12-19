@@ -13,9 +13,7 @@ import type { Action } from './permissions'
 export const ACCESS_METADATA = 'learn:access'
 
 export type AccessDeclaration =
-  | { kind: 'action'; action: Action }
-  | { kind: 'self' }
-  | { kind: 'public' }
+  { kind: 'action'; action: Action } | { kind: 'self' } | { kind: 'public' }
 
 export const Access = (action: Action) =>
   SetMetadata(ACCESS_METADATA, { kind: 'action', action } satisfies AccessDeclaration)

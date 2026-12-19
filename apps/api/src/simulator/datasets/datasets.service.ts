@@ -22,8 +22,7 @@ export interface DatasetInput {
 
 /** Prisma `where` narrowing content to what an admin may see (undefined = everything). */
 export type ContentWhere =
-  | { OR: [{ institutionId: null }, { institutionId: { in: string[] } }] }
-  | undefined
+  { OR: [{ institutionId: null }, { institutionId: { in: string[] } }] } | undefined
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const SLUG_MAX = 200

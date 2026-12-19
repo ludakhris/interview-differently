@@ -69,14 +69,15 @@ it expires (5 minutes); apply the `20261006120000_lti_single_use` migration befo
 ## Rate limits
 
 Counted in the shared store, fixed one-minute window from the first hit; over the limit answers 429.
-| Endpoint | Limit | Key | 429 body |
-| --- | --- | --- | --- |
-| tool `GET|POST /login` | 30 / minute | client IP (`req.ip`) | HTML error page |
-| tool `POST /submit` | 10 / minute | learner `sub` from the verified submission token | HTML error page |
-| tool `POST /complete` | 10 / minute | learner `sub` from the LTI session | JSON |
-| tool `GET /register` | 10 / minute | client IP (`req.ip`) | HTML error page |
-| platform `GET|POST /auth` | 30 / minute | client IP (`req.ip`) | JSON |
-| platform `POST /token` | 60 / minute | client id, counted only after the assertion signature verifies | JSON `{error:'rate_limited'}` |
+
+| Endpoint               | Limit        | Key                                                            | 429 body                      |
+| ---------------------- | ------------ | -------------------------------------------------------------- | ----------------------------- |
+| tool `GET              | POST /login` | 30 / minute                                                    | client IP (`req.ip`)          | HTML error page |
+| tool `POST /submit`    | 10 / minute  | learner `sub` from the verified submission token               | HTML error page               |
+| tool `POST /complete`  | 10 / minute  | learner `sub` from the LTI session                             | JSON                          |
+| tool `GET /register`   | 10 / minute  | client IP (`req.ip`)                                           | HTML error page               |
+| platform `GET          | POST /auth`  | 30 / minute                                                    | client IP (`req.ip`)          | JSON            |
+| platform `POST /token` | 60 / minute  | client id, counted only after the assertion signature verifies | JSON `{error:'rate_limited'}` |
 
 ## Registration
 
