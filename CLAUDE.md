@@ -39,12 +39,14 @@ An agency is a tenant, and one agency must never see another's data. Postgres ro
 
 ## Release notes
 
-Follow the **release-notes skill** for every entry and picture (the entry's parts, one 1600 x 1000 picture per entry, the page layout). This section only adds what is particular to this project.
+Write or change any entry with the release-notes skill, [`.claude/skills/release-notes/SKILL.md`](.claude/skills/release-notes/SKILL.md) (a copy of the shared skill, kept unchanged). This section only adds what is particular to this project.
 
+- **Every entry has these parts, in order:** the date; tags (New or Improved, and exactly one area; no Paid feature pill, because the whole app is paid); a title; a one-line pitch; How it works; Where to find it; and one 1600 x 1000 picture, taken at 1280 px wide and saved as `docs/screenshots/<feature>/release-note.png`.
+- **Areas** are this project's issue-title prefixes: `LMS`, `ID`, `MicroLearning`, `Matching` (`data-area` in lower case).
+- **The page** has area chips with counts and month jump links, with no status filter: entries carry no In review or Shipped status.
 - **Pages.** `docs/release-notes/index.html` is Learn Differently's, published at `/release-notes/` on the LearnDifferently site by the learn build (it copies the page, `release-notes.js` and the pictures it links; public and noindex). Standalone Interview Differently has its own, `docs/release-notes/interview-differently/index.html`, published at `/release-notes/` on interviewdifferently.com by the web build. Both share `docs/release-notes/release-notes.js`. The how-to is in the comment at the top of each page.
 - **Ask first.** Ask the owner up front whether a change gets an entry, and add one only when they say yes. A change they say yes to gets its entry in the same PR; otherwise say in the PR why there is none.
 - **No entry** for Delaware or compliance work, for marketing-site changes (homepage, product pages, footer, analytics), or for changes with nothing to show: fold those into the entry they belong to.
-- **Areas** are the issue-title prefixes: `LMS`, `ID`, `MicroLearning`, `Matching` (`data-area` in lower case). There is no Paid feature pill: the whole app is paid.
 - **Pictures** go in `docs/screenshots/<feature>/release-note.png`, taken locally or on dev with fictional `+clerk_test` users and the fictional seed (never the Delaware agency, never a real name from dev). Learn Differently pictures sit on `#f6f7f4`, Interview Differently ones on `#f6f6f4`.
 - The repo is public: fictional data only, no production configuration, contacts or funding details, and no competitor named.
 
