@@ -66,6 +66,9 @@ interface QuantAnswerIn {
   variables?: Record<string, number>
 }
 
+/** A finished play's answers and the server's grades of them. */
+export type FinishedRun = Pick<PlayState, 'choices' | 'quant' | 'sql' | 'hints'>
+
 /** What a reload needs to pick the play up again: the position and the answers given so far. */
 export interface PlayView {
   node: string
@@ -139,11 +142,15 @@ export class LtiPlayService {
     }
   }
 
-  /** Whether the play reached its end (so the whole case, answer key included, may be shown for review). */
-  async isFinished(session: PlaySession): Promise<boolean> {
+  /**
+   * What the learner did in a finished play, as the server graded it (null until the play reaches its end): the
+   * review page is built from this, not from what the browser remembers.
+   */
+  async finishedRun(session: PlaySession): Promise<FinishedRun | null> {
     const scenario = await this.scenario(session)
     const state = await this.load(session)
-    return !!state && this.typeOf(scenario, state.node) === 'feedback'
+    if (!state || this.typeOf(scenario, state.node) !== 'feedback') return null
+    return { choices: state.choices, quant: state.quant, sql: state.sql, hints: state.hints }
   }
 
   // ── Answers ──────────────────────────────────────────────────────────────

@@ -239,7 +239,7 @@ describe('launch uses the platform the login was for', () => {
     expect(h.calls.map((c) => c.url)).not.toContain(`${ENV_ISS}/api/lti/platform/jwks`)
   })
 
-  it("launches an institution's own scenario only from the built-in platform", async () => {
+  it("launches an institution's own scenario only for a cohort of its agency", async () => {
     const h = setup()
     h.prisma.scenario.findUnique.mockResolvedValue({
       ...textScenario,
@@ -249,8 +249,24 @@ describe('launch uses the platform the login was for', () => {
     await expect(h.svc.launch(asB(b.nonce), b.state, b.state)).rejects.toThrow(
       'Interview not found'
     )
+    // the built-in platform too, unless the launching cohort is in the institution's agency
     const a = await login(h, ENV_ISS)
-    expect(sessionOf(await h.svc.launch(asA(a.nonce), a.state, a.state)).ref).toBe('S1')
+    await expect(h.svc.launch(asA(a.nonce), a.state, a.state)).rejects.toThrow(
+      'Interview not found'
+    )
+    Object.assign(h.prisma, {
+      cohort: { findUnique: jest.fn(async () => ({ agencyId: 'agency-1' })) },
+      institution: {
+        findUnique: jest.fn(async (q: Row) =>
+          q.where.id === 'inst-1' ? { parentId: 'agency-1' } : { parentId: null }
+        ),
+      },
+    })
+    const ok = await login(h, ENV_ISS)
+    const claims = { [CLAIM.context]: { id: 'cohort-1' } }
+    expect(
+      sessionOf(await h.svc.launch(asA(ok.nonce, { extra: claims }), ok.state, ok.state)).ref
+    ).toBe('S1')
   })
 
   it('refuses a token from another platform presented on this login', async () => {

@@ -1,4 +1,4 @@
-import type { Scenario } from '@id/types'
+import type { QuantAnswer, QuantFieldResult, Scenario } from '@id/types'
 import { playCall, type PlayGrader, type PlayView } from './ltiPlayService'
 
 /**
@@ -30,8 +30,19 @@ export const fetchStandalonePlay = (playId: string): Promise<PlayView> =>
 export const completeStandalonePlay = (playId: string): Promise<PlayResult> =>
   playCall(base(playId), 'POST', '/complete')
 
-/** The whole case, answer key included, for the review page; the server gives it only once the play is done. */
-export const fetchReviewScenario = (playId: string): Promise<Scenario> =>
+/** A finished play's answers, as the server graded them. */
+export interface GradedRun {
+  choices: Record<string, string>
+  quant: Record<string, { answer: QuantAnswer; results: QuantFieldResult[] }>
+  sql: Record<string, { sql: string; correct: boolean }>
+  hints: string[]
+}
+
+/**
+ * What the review page is built from, once the play is done: the case (with the answer key for the nodes the
+ * learner answered) and the graded answers.
+ */
+export const fetchReview = (playId: string): Promise<{ scenario: Scenario; run: GradedRun }> =>
   playCall(base(playId), 'GET', '/scenario')
 
 export const standaloneGrader = (playId: string): PlayGrader => ({

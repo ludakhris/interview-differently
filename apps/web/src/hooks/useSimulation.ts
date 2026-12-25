@@ -12,6 +12,7 @@ import type {
   PhaseScore,
 } from '@id/types'
 import { getPhaseForNode } from '@/lib/phases'
+import type { GradedRun } from '@/services/standalonePlayService'
 import {
   fetchPlay,
   onPlayConflict,
@@ -261,22 +262,39 @@ export function useSimulation(scenario: Scenario, remote?: RemotePlay) {
   )
 
   const caseShown = scenario
-  // `full`: the whole case, when the page holds one without its answer key (a server-graded play), so the
-  // breakdown can be built for review once the play is over.
+  // For a server-graded play, the review is built once the play is over from the case (`full`, which the page
+  // otherwise holds without its answer key) and the answers as the server graded them (`graded`), not from what
+  // this page remembers: a reload or a retried answer loses grades here.
   const computeResult = useCallback(
-    (full?: Scenario): ScenarioResult => {
+    (full?: Scenario, graded?: GradedRun): ScenarioResult => {
       const scenario = full ?? caseShown
+      const st = graded
+        ? {
+            choicesMade: graded.choices,
+            quantAnswers: Object.fromEntries(
+              Object.entries(graded.quant).map(([id, q]) => [id, q.answer])
+            ) as Record<string, QuantAnswer>,
+            quantResults: Object.fromEntries(
+              Object.entries(graded.quant).map(([id, q]) => [id, q.results])
+            ),
+            sqlAnswers: graded.sql as Record<
+              string,
+              { sql: string; correct: boolean; reason?: string }
+            >,
+            hintsUsed: graded.hints,
+          }
+        : state
       // signalMap aggregates every QualitySignal emitted across the run, keyed by dimension name.
       // nodeSignals tracks which node each signal came from so the per-phase breakdown can
       // sub-aggregate without re-walking the scenario graph.
-      const hintsUsedSet = new Set(state.hintsUsed)
+      const hintsUsedSet = new Set(st.hintsUsed)
       const run: Run = {
-        choices: state.choicesMade,
-        quant: Object.fromEntries(Object.entries(state.quantResults)),
+        choices: st.choicesMade,
+        quant: Object.fromEntries(Object.entries(st.quantResults)),
         sql: Object.fromEntries(
-          Object.entries(state.sqlAnswers).map(([nodeId, a]) => [nodeId, a.correct])
+          Object.entries(st.sqlAnswers).map(([nodeId, a]) => [nodeId, a.correct])
         ),
-        hints: state.hintsUsed,
+        hints: st.hintsUsed,
       }
       const { signalMap, nodeSignals } = collectSignals(scenario, run)
 
@@ -285,11 +303,11 @@ export function useSimulation(scenario: Scenario, remote?: RemotePlay) {
 
       // ── Quant results catalogue (top-level, for "what to work on") ──────────
       const quantResults: QuantNodeResultSummary[] = []
-      for (const [nodeId, results] of Object.entries(state.quantResults)) {
+      for (const [nodeId, results] of Object.entries(st.quantResults)) {
         const node = scenario.nodes.find((n) => n.nodeId === nodeId)
         if (!node?.quant) continue
         const phase = getPhaseForNode(scenario, nodeId)
-        const variables = state.quantAnswers[nodeId]?.variables
+        const variables = st.quantAnswers[nodeId]?.variables
         quantResults.push({
           nodeId,
           ...(phase ? { phaseId: phase.id } : {}),
@@ -307,7 +325,7 @@ export function useSimulation(scenario: Scenario, remote?: RemotePlay) {
 
       // ── SQL results catalogue ───────────────────────────────────────────────
       const sqlResults: SqlNodeResultSummary[] = []
-      for (const [nodeId, answer] of Object.entries(state.sqlAnswers)) {
+      for (const [nodeId, answer] of Object.entries(st.sqlAnswers)) {
         const node = scenario.nodes.find((n) => n.nodeId === nodeId)
         if (!node?.sql) continue
         const phase = getPhaseForNode(scenario, nodeId)
@@ -371,21 +389,13 @@ export function useSimulation(scenario: Scenario, remote?: RemotePlay) {
         completedAt: new Date().toISOString(),
         overallScore,
         dimensionScores,
-        choiceSequence: Object.values(state.choicesMade),
+        choiceSequence: Object.values(st.choicesMade),
         ...(phaseScores ? { phaseScores } : {}),
         ...(quantResults.length ? { quantResults } : {}),
         ...(sqlResults.length ? { sqlResults } : {}),
       }
     },
-    [
-      caseShown,
-      state.choicesMade,
-      state.quantResults,
-      state.quantAnswers,
-      state.sqlAnswers,
-      state.hintsUsed,
-      userId,
-    ]
+    [caseShown, state, userId]
   )
 
   const isComplete = currentNode?.type === 'feedback'

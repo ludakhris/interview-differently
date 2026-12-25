@@ -19,6 +19,8 @@ import type { AuthedRequest } from '../../auth/owner'
 import { PrismaService } from '../../prisma/prisma.service'
 import { LtiError } from '../lti-spec'
 import { LTI_STORE, type LtiStore } from '../lti-store'
+import type { Scenario } from '@id/types'
+import { withholdAnswerKey } from '../../simulator/scenarios/answer-key'
 import { LtiPlayService, type PlaySession } from './lti-play.service'
 
 /** A standalone play is kept a day: long enough to finish a case in one sitting, or after a break. */
@@ -128,15 +130,31 @@ export class StandalonePlayController {
     return result
   }
 
-  /** The whole case, answer key included, for the review page: only once this learner's play is finished. */
+  /**
+   * For the review page, once this learner's play is finished: the case, with the answer key kept only for the
+   * nodes the learner answered, and the play's answers as the server graded them.
+   */
   @Get(':playId/scenario')
   async review(@Req() req: AuthedRequest, @Param('playId') playId: string) {
     const s = await this.mine(req, playId)
-    if (!(await this.asHttp(() => this.play.isFinished(s))))
-      throw new ForbiddenException('Finish the simulation to see its review')
+    const run = await this.asHttp(() => this.play.finishedRun(s))
+    if (!run) throw new ForbiddenException('Finish the simulation to see its review')
     const row = await this.prisma.scenario.findUnique({ where: { scenarioId: s.ref } })
     if (!row) throw new NotFoundException('Scenario not found')
-    return { ...(row.data as object), scenarioId: row.scenarioId }
+    const scenario = { ...(row.data as object), scenarioId: row.scenarioId } as unknown as Scenario
+    const answered = new Set([
+      ...Object.keys(run.choices),
+      ...Object.keys(run.quant),
+      ...Object.keys(run.sql),
+    ])
+    const withheld = withholdAnswerKey(scenario)
+    return {
+      scenario: {
+        ...scenario,
+        nodes: scenario.nodes.map((n, i) => (answered.has(n.nodeId) ? n : withheld.nodes[i])),
+      },
+      run,
+    }
   }
 
   /** The play, if it is the caller's; otherwise as if it did not exist. */

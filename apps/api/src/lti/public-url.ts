@@ -142,5 +142,6 @@ export const publicFetch: typeof fetch = async (input, init) => {
     if (internalHost(host) || addresses.some((a) => internalHost(a.address)))
       throw new Error('The address points inside the network')
   }
-  return fetch(input, init)
+  // a redirect could lead inside the network after the check
+  return fetch(input, { ...init, redirect: 'error' })
 }

@@ -204,6 +204,9 @@ describe('LTI 1.3 launch and score return (end to end)', () => {
   const institutions: Record<string, { brand: unknown; parentId: string | null }> = {
     'inst-child': { brand: null, parentId: 'inst-agency' },
     'inst-agency': { brand: null, parentId: null },
+    // the private scenario's institution, in the launching cohort's agency
+    'inst-private': { brand: null, parentId: 'agency-1' },
+    'agency-1': { brand: null, parentId: null },
   }
   const bank = {
     id: 'as1',
@@ -578,7 +581,7 @@ describe('LTI 1.3 launch and score return (end to end)', () => {
       const list = await api(token, '/scenarios')
       expect(list.status).toBe(200)
       expect(prisma.scenario.findMany).toHaveBeenLastCalledWith(
-        expect.objectContaining({ where: { institutionId: null, status: 'published' } })
+        expect.objectContaining({ where: { institutionId: null } })
       )
 
       const scn = await api(token, '/scenarios/ops-001')

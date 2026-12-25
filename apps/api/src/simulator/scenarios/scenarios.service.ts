@@ -41,6 +41,18 @@ function checkScenario(scenario: unknown, requireId: boolean): void {
 export interface Viewer {
   userId: string
   role: string | null
+  /** For an institution-admin: the institutions it manages (auth/admin-scope.ts). */
+  managedInstitutionIds?: string[]
+}
+
+/**
+ * Whether the viewer authors this scenario's institution (the builder's view: drafts and the answer key). A
+ * full admin authors all; an institution-admin the platform's and those of the institutions it manages.
+ */
+function authors(viewer: Viewer | null, institutionId: string | null): boolean {
+  if (viewer?.role === 'admin') return true
+  if (viewer?.role !== 'institution-admin') return false
+  return institutionId === null || (viewer.managedInstitutionIds ?? []).includes(institutionId)
 }
 
 @Injectable()
@@ -60,14 +72,15 @@ export class ScenariosService {
    * Track-meta is marketing copy and stays public regardless.
    */
   async findAll(viewer: Viewer | null) {
-    const author = viewer?.role === 'admin' || viewer?.role === 'institution-admin'
     const rows = await this.prisma.scenario.findMany({
-      // drafts are the builder's: a learner cannot play one (findOne), so it is not listed either
-      where: { ...this.visibleWhere(viewer), ...(author ? {} : { status: 'published' }) },
+      where: this.visibleWhere(viewer),
       orderBy: { createdAt: 'asc' },
       include: { institution: { select: { name: true } } },
     })
-    const scenarios = rows.map((r) => toSummary(this.withOwner(r)))
+    // drafts are the builder's: a learner cannot play one (findOne), so it is not listed either
+    const scenarios = rows
+      .filter((r) => r.status === 'published' || authors(viewer, r.institutionId))
+      .map((r) => toSummary(this.withOwner(r)))
     return { scenarios, trackMeta: TRACK_META }
   }
 
@@ -86,16 +99,13 @@ export class ScenariosService {
     }
     // Authors (the builder) get the whole case, drafts included. Learners get published cases only, without the
     // answer key: standalone play is graded on the server (StandalonePlayController), as a course launch is.
-    const author = viewer.role === 'admin' || viewer.role === 'institution-admin'
     const row = await this.prisma.scenario.findFirst({
-      where: {
-        scenarioId: id,
-        ...this.visibleWhere(viewer),
-        ...(author ? {} : { status: 'published' }),
-      },
+      where: { scenarioId: id, ...this.visibleWhere(viewer) },
       include: { institution: { select: { name: true } } },
     })
-    if (!row) throw new NotFoundException(`Scenario ${id} not found`)
+    const author = !!row && authors(viewer, row.institutionId)
+    if (!row || (!author && row.status !== 'published'))
+      throw new NotFoundException(`Scenario ${id} not found`)
     const scenario = this.withOwner(row)
     return author ? scenario : withholdAnswerKey(scenario)
   }
