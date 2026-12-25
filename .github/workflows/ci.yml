@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+# Read-only by default; a job that needs more says so.
+permissions:
+  contents: read
+
 jobs:
   ci:
     name: Lint, Typecheck, Build
@@ -34,6 +38,8 @@ jobs:
     name: Deploy Web (Vercel)
     needs: [ci]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    # Deploy keys belong in this environment, limited to main (set in GitHub settings).
+    environment: production-deploy
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -50,6 +56,8 @@ jobs:
     name: Apply Railway config (.railway/railway.ts)
     needs: [ci]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    # Deploy keys belong in this environment, limited to main (set in GitHub settings).
+    environment: production-deploy
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -73,6 +81,8 @@ jobs:
     name: Deploy API (Railway)
     needs: [ci, railway-config]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    # Deploy keys belong in this environment, limited to main (set in GitHub settings).
+    environment: production-deploy
     runs-on: ubuntu-latest
     # A normal deploy takes ~2 min; `railway up` has hung for hours before.
     timeout-minutes: 15
@@ -135,6 +145,8 @@ jobs:
     name: Sync Better Stack monitoring (ops/monitoring.ts)
     needs: [deploy-api]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    # Deploy keys belong in this environment, limited to main (set in GitHub settings).
+    environment: production-deploy
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

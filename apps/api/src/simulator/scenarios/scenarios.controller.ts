@@ -18,6 +18,9 @@ import { AdminGuard, InstitutionAdminAllowed } from '../../auth/admin.guard'
 import { InstitutionScope, type AdminRequest } from '../../auth/scope'
 import { SESSION_BEARER_PREFIX } from '../../lti/tool/lti-session'
 import { LtiSessionGuard, type LtiRequest } from '../../lti/tool/lti-session.guard'
+import { identifyCaller } from '../../core/tenant-context'
+import { adminInstitutionIds } from '../../auth/admin-scope'
+import { PrismaService } from '../../prisma/prisma.service'
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Scenario = any
 
@@ -33,7 +36,8 @@ export class ScenariosController {
   constructor(
     private readonly scenariosService: ScenariosService,
     private readonly clerk: ClerkService,
-    private readonly scope: InstitutionScope
+    private readonly scope: InstitutionScope,
+    private readonly prisma: PrismaService
   ) {}
 
   /**
@@ -43,7 +47,7 @@ export class ScenariosController {
    */
   @Get()
   async findAll(@Headers('authorization') auth?: string) {
-    return this.scenariosService.findAll(await viewerFrom(this.clerk, auth))
+    return this.scenariosService.findAll(await viewerFrom(this.clerk, this.prisma, auth))
   }
 
   /**
@@ -63,7 +67,7 @@ export class ScenariosController {
   ) {
     // an LTI session reaches only its own scenario (LtiSessionGuard), in full
     if (req.lti) return this.scenariosService.findForLti(id)
-    const viewer = await viewerFrom(this.clerk, auth)
+    const viewer = await viewerFrom(this.clerk, this.prisma, auth)
     if (viewer) return this.scenariosService.findOne(id, viewer)
     return this.scenariosService.findSummary(id)
   }
@@ -107,12 +111,19 @@ export class ScenariosController {
  * Resolves the caller from an optional Bearer header. Returns null for
  * missing/invalid tokens — the caller decides what anonymous gets.
  */
-async function viewerFrom(clerk: ClerkService, authHeader?: string): Promise<Viewer | null> {
+async function viewerFrom(
+  clerk: ClerkService,
+  prisma: PrismaService,
+  authHeader?: string
+): Promise<Viewer | null> {
   if (!authHeader || !authHeader.startsWith('Bearer ')) return null
   const token = authHeader.slice('Bearer '.length).trim()
   // an LTI session token is not a Clerk token: that viewer is anonymous here (LtiSessionGuard)
   if (!token || token.startsWith(SESSION_BEARER_PREFIX)) return null
   const userId = await clerk.verifyBearerToken(token)
   if (!userId) return null
-  return { userId, role: await clerk.getRole(userId) }
+  identifyCaller({ userId })
+  const role = await clerk.getRole(userId)
+  if (role !== 'institution-admin') return { userId, role }
+  return { userId, role, managedInstitutionIds: await adminInstitutionIds(clerk, prisma, userId) }
 }

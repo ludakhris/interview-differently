@@ -34,3 +34,49 @@ describe('ScenariosService request bodies', () => {
     expect(prisma.scenario.update).not.toHaveBeenCalled()
   })
 })
+
+describe('ScenariosService.findOne: who gets the builder view', () => {
+  const data = {
+    title: 'T',
+    nodes: [{ nodeId: 'n1', type: 'decision', choices: [{ id: 'a', qualitySignals: [{ x: 1 }] }] }],
+  }
+  function svcWith(row: object) {
+    const prisma = { scenario: { findFirst: jest.fn(async () => row) } }
+    return new ScenariosService(prisma as never)
+  }
+  const signal = (s: { nodes: { choices?: { qualitySignals?: unknown }[] }[] }) =>
+    s.nodes[0].choices?.[0].qualitySignals
+
+  it('withholds the key from a learner and hides a draft', async () => {
+    const pub = {
+      scenarioId: 'S1',
+      status: 'published',
+      institutionId: 'i1',
+      institution: null,
+      data,
+    }
+    expect(signal(await svcWith(pub).findOne('S1', { userId: 'u', role: null }))).not.toEqual([
+      { x: 1 },
+    ])
+    await expect(
+      svcWith({ ...pub, status: 'draft' }).findOne('S1', { userId: 'u', role: null })
+    ).rejects.toThrow('not found')
+  })
+
+  it('gives an institution-admin the builder view only for institutions it manages', async () => {
+    const draft = {
+      scenarioId: 'S1',
+      status: 'draft',
+      institutionId: 'i2',
+      institution: null,
+      data,
+    }
+    const ia = (ids: string[]) => ({
+      userId: 'u',
+      role: 'institution-admin',
+      managedInstitutionIds: ids,
+    })
+    expect(signal(await svcWith(draft).findOne('S1', ia(['i2'])))).toEqual([{ x: 1 }])
+    await expect(svcWith(draft).findOne('S1', ia(['i1']))).rejects.toThrow('not found')
+  })
+})

@@ -465,7 +465,8 @@ export class CoursesService {
   async scenarioCatalog(userId: string, role: string | undefined): Promise<CatalogEntry[]> {
     await this.access.authorizeAnywhere({ userId, role }, 'course.manage')
     const rows = await this.prisma.scenario.findMany({
-      where: { status: 'published' },
+      // the platform's own scenarios: one an institution wrote in Interview Differently stays its own
+      where: { status: 'published', institutionId: null },
       select: { scenarioId: true, data: true },
       orderBy: { scenarioId: 'asc' },
     })

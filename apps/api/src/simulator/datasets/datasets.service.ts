@@ -8,6 +8,7 @@ import {
 import { createHash } from 'crypto'
 import { PrismaService } from '../../prisma/prisma.service'
 import { ClerkService } from '../../auth/clerk.service'
+import { adminInstitutionIds } from '../../auth/admin-scope'
 import { sqlDatasetSlugs } from '../../lti/tool/lti-session'
 import { HEADROOM_MB, SqlRunnerService, type SchemaTable } from '../sql-runner/sql-runner.service'
 
@@ -220,17 +221,14 @@ export class DatasetsService {
    */
   async listForUser(userId: string) {
     const role = await this.clerk.getRole(userId)
+    const managed =
+      role === 'institution-admin' ? await adminInstitutionIds(this.clerk, this.prisma, userId) : []
     const rows = await this.prisma.dataset.findMany({
       where:
         role === 'admin'
           ? {}
           : role === 'institution-admin'
-            ? {
-                OR: [
-                  { institutionId: null },
-                  { institution: { memberships: { some: { userId } } } },
-                ],
-              }
+            ? { OR: [{ institutionId: null }, { institutionId: { in: managed } }] }
             : { cohorts: { some: { cohort: this.sandboxCohortFor(userId) } } },
       orderBy: { name: 'asc' },
       select: {
@@ -258,10 +256,8 @@ export class DatasetsService {
     if (role === 'admin') return d
     if (role === 'institution-admin') {
       if (d.institutionId === null) return d
-      const member = await this.prisma.membership.count({
-        where: { userId, institutionId: d.institutionId },
-      })
-      if (member > 0) return d
+      const managed = await adminInstitutionIds(this.clerk, this.prisma, userId)
+      if (managed.includes(d.institutionId)) return d
     }
     const viaCohort = await this.prisma.cohortDataset.count({
       where: { datasetId: d.id, cohort: this.sandboxCohortFor(userId) },

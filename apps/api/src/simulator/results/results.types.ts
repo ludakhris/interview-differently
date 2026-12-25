@@ -1,22 +1,3 @@
-export interface DimensionScoreInput {
-  dimension: string
-  score: number
-  quality: string
-  feedback: string
-}
-
-export interface CreateResultDto {
-  id: string
-  userId: string
-  scenarioId: string
-  scenarioTitle: string
-  track: string
-  completedAt: string
-  overallScore: number
-  dimensionScores: DimensionScoreInput[]
-  choiceSequence: string[]
-}
-
 export interface DimensionAverage {
   dimension: string
   averageScore: number

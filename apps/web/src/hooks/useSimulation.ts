@@ -12,6 +12,7 @@ import type {
   PhaseScore,
 } from '@id/types'
 import { getPhaseForNode } from '@/lib/phases'
+import type { GradedRun } from '@/services/standalonePlayService'
 import {
   fetchPlay,
   onPlayConflict,
@@ -47,6 +48,8 @@ interface SimulationState {
 export interface RemotePlay {
   grader: PlayGrader
   initial: PlayView
+  /** Re-reads where the play is (after a 409). A launched play's by default. */
+  refresh?: () => Promise<PlayView>
 }
 
 export function useSimulation(scenario: Scenario, remote?: RemotePlay) {
@@ -90,7 +93,7 @@ export function useSimulation(scenario: Scenario, remote?: RemotePlay) {
   useEffect(() => {
     if (!remote) return
     return onPlayConflict(() => {
-      fetchPlay()
+      ;(remote.refresh ?? fetchPlay)()
         .then((view) =>
           setState((prev) => ({
             ...prev,
@@ -258,126 +261,142 @@ export function useSimulation(scenario: Scenario, remote?: RemotePlay) {
     [scenario.nodes, state.quantAnswers]
   )
 
-  const computeResult = useCallback((): ScenarioResult => {
-    // signalMap aggregates every QualitySignal emitted across the run, keyed by dimension name.
-    // nodeSignals tracks which node each signal came from so the per-phase breakdown can
-    // sub-aggregate without re-walking the scenario graph.
-    const hintsUsedSet = new Set(state.hintsUsed)
-    const run: Run = {
-      choices: state.choicesMade,
-      quant: Object.fromEntries(Object.entries(state.quantResults)),
-      sql: Object.fromEntries(
-        Object.entries(state.sqlAnswers).map(([nodeId, a]) => [nodeId, a.correct])
-      ),
-      hints: state.hintsUsed,
-    }
-    const { signalMap, nodeSignals } = collectSignals(scenario, run)
-
-    // ── Overall dimension scores ────────────────────────────────────────────
-    const { dimensionScores, overallScore } = scoreDimensions(scenario, signalMap)
-
-    // ── Quant results catalogue (top-level, for "what to work on") ──────────
-    const quantResults: QuantNodeResultSummary[] = []
-    for (const [nodeId, results] of Object.entries(state.quantResults)) {
-      const node = scenario.nodes.find((n) => n.nodeId === nodeId)
-      if (!node?.quant) continue
-      const phase = getPhaseForNode(scenario, nodeId)
-      const variables = state.quantAnswers[nodeId]?.variables
-      quantResults.push({
-        nodeId,
-        ...(phase ? { phaseId: phase.id } : {}),
-        prompt: node.quant.prompt,
-        results: results.map((r) => ({
-          fieldId: r.fieldId,
-          modelAnswer: r.modelAnswer,
-          userAnswer: r.userAnswer,
-          band: r.band,
-        })),
-        ...(variables ? { variables } : {}),
-        ...(hintsUsedSet.has(nodeId) ? { hintUsed: true } : {}),
-      })
-    }
-
-    // ── SQL results catalogue ───────────────────────────────────────────────
-    const sqlResults: SqlNodeResultSummary[] = []
-    for (const [nodeId, answer] of Object.entries(state.sqlAnswers)) {
-      const node = scenario.nodes.find((n) => n.nodeId === nodeId)
-      if (!node?.sql) continue
-      const phase = getPhaseForNode(scenario, nodeId)
-      sqlResults.push({
-        nodeId,
-        ...(phase ? { phaseId: phase.id } : {}),
-        prompt: node.sql.prompt,
-        sql: answer.sql,
-        correct: answer.correct,
-        ...(answer.reason ? { reason: answer.reason } : {}),
-        ...(hintsUsedSet.has(nodeId) ? { hintUsed: true } : {}),
-      })
-    }
-
-    // ── Per-phase aggregation ──────────────────────────────────────────────
-    let phaseScores: PhaseScore[] | undefined
-    if (scenario.phases?.length) {
-      phaseScores = scenario.phases.map((phase) => {
-        // Per-phase signal map: only signals from nodes pinned to this phase.
-        const localSignals: Record<string, ScoreQuality[]> = {}
-        for (const nodeId of phase.nodeIds) {
-          for (const sig of nodeSignals[nodeId] ?? []) {
-            if (!localSignals[sig.dimension]) localSignals[sig.dimension] = []
-            localSignals[sig.dimension].push(sig.quality)
+  const caseShown = scenario
+  // For a server-graded play, the review is built once the play is over from the case (`full`, which the page
+  // otherwise holds without its answer key) and the answers as the server graded them (`graded`), not from what
+  // this page remembers: a reload or a retried answer loses grades here.
+  const computeResult = useCallback(
+    (full?: Scenario, graded?: GradedRun): ScenarioResult => {
+      const scenario = full ?? caseShown
+      const st = graded
+        ? {
+            choicesMade: graded.choices,
+            quantAnswers: Object.fromEntries(
+              Object.entries(graded.quant).map(([id, q]) => [id, q.answer])
+            ) as Record<string, QuantAnswer>,
+            quantResults: Object.fromEntries(
+              Object.entries(graded.quant).map(([id, q]) => [id, q.results])
+            ),
+            sqlAnswers: graded.sql as Record<
+              string,
+              { sql: string; correct: boolean; reason?: string }
+            >,
+            hintsUsed: graded.hints,
           }
-        }
-        // Restrict to dimensions the phase declares (fall back to every
-        // dimension touched in this phase if none declared).
-        const dimensions = phase.rubricDimensions?.length
-          ? phase.rubricDimensions
-          : Object.keys(localSignals)
-        const phaseDimensionScores = dimensions.map((dimName) =>
-          buildDimensionScore(dimName, localSignals[dimName] ?? [])
-        )
-        const phaseOverall = phaseDimensionScores.length
-          ? Math.round(
-              phaseDimensionScores.reduce((sum, d) => sum + d.score, 0) /
-                phaseDimensionScores.length
-            )
-          : 0
-        // Phase quant results (catalogue filtered by phase membership).
-        const phaseQuant = quantResults.filter((q) => q.phaseId === phase.id)
-        const phaseSql = sqlResults.filter((q) => q.phaseId === phase.id)
-        return {
-          phaseId: phase.id,
-          label: phase.label,
-          ...(phase.description ? { description: phase.description } : {}),
-          overallScore: phaseOverall,
-          dimensionScores: phaseDimensionScores,
-          quantResults: phaseQuant,
-          ...(phaseSql.length ? { sqlResults: phaseSql } : {}),
-        }
-      })
-    }
+        : state
+      // signalMap aggregates every QualitySignal emitted across the run, keyed by dimension name.
+      // nodeSignals tracks which node each signal came from so the per-phase breakdown can
+      // sub-aggregate without re-walking the scenario graph.
+      const hintsUsedSet = new Set(st.hintsUsed)
+      const run: Run = {
+        choices: st.choicesMade,
+        quant: Object.fromEntries(Object.entries(st.quantResults)),
+        sql: Object.fromEntries(
+          Object.entries(st.sqlAnswers).map(([nodeId, a]) => [nodeId, a.correct])
+        ),
+        hints: st.hintsUsed,
+      }
+      const { signalMap, nodeSignals } = collectSignals(scenario, run)
 
-    return {
-      id: crypto.randomUUID(),
-      userId: userId ?? 'guest',
-      scenarioId: scenario.scenarioId,
-      track: scenario.track,
-      completedAt: new Date().toISOString(),
-      overallScore,
-      dimensionScores,
-      choiceSequence: Object.values(state.choicesMade),
-      ...(phaseScores ? { phaseScores } : {}),
-      ...(quantResults.length ? { quantResults } : {}),
-      ...(sqlResults.length ? { sqlResults } : {}),
-    }
-  }, [
-    scenario,
-    state.choicesMade,
-    state.quantResults,
-    state.quantAnswers,
-    state.sqlAnswers,
-    state.hintsUsed,
-    userId,
-  ])
+      // ── Overall dimension scores ────────────────────────────────────────────
+      const { dimensionScores, overallScore } = scoreDimensions(scenario, signalMap)
+
+      // ── Quant results catalogue (top-level, for "what to work on") ──────────
+      const quantResults: QuantNodeResultSummary[] = []
+      for (const [nodeId, results] of Object.entries(st.quantResults)) {
+        const node = scenario.nodes.find((n) => n.nodeId === nodeId)
+        if (!node?.quant) continue
+        const phase = getPhaseForNode(scenario, nodeId)
+        const variables = st.quantAnswers[nodeId]?.variables
+        quantResults.push({
+          nodeId,
+          ...(phase ? { phaseId: phase.id } : {}),
+          prompt: node.quant.prompt,
+          results: results.map((r) => ({
+            fieldId: r.fieldId,
+            modelAnswer: r.modelAnswer,
+            userAnswer: r.userAnswer,
+            band: r.band,
+          })),
+          ...(variables ? { variables } : {}),
+          ...(hintsUsedSet.has(nodeId) ? { hintUsed: true } : {}),
+        })
+      }
+
+      // ── SQL results catalogue ───────────────────────────────────────────────
+      const sqlResults: SqlNodeResultSummary[] = []
+      for (const [nodeId, answer] of Object.entries(st.sqlAnswers)) {
+        const node = scenario.nodes.find((n) => n.nodeId === nodeId)
+        if (!node?.sql) continue
+        const phase = getPhaseForNode(scenario, nodeId)
+        sqlResults.push({
+          nodeId,
+          ...(phase ? { phaseId: phase.id } : {}),
+          prompt: node.sql.prompt,
+          sql: answer.sql,
+          correct: answer.correct,
+          ...(answer.reason ? { reason: answer.reason } : {}),
+          ...(hintsUsedSet.has(nodeId) ? { hintUsed: true } : {}),
+        })
+      }
+
+      // ── Per-phase aggregation ──────────────────────────────────────────────
+      let phaseScores: PhaseScore[] | undefined
+      if (scenario.phases?.length) {
+        phaseScores = scenario.phases.map((phase) => {
+          // Per-phase signal map: only signals from nodes pinned to this phase.
+          const localSignals: Record<string, ScoreQuality[]> = {}
+          for (const nodeId of phase.nodeIds) {
+            for (const sig of nodeSignals[nodeId] ?? []) {
+              if (!localSignals[sig.dimension]) localSignals[sig.dimension] = []
+              localSignals[sig.dimension].push(sig.quality)
+            }
+          }
+          // Restrict to dimensions the phase declares (fall back to every
+          // dimension touched in this phase if none declared).
+          const dimensions = phase.rubricDimensions?.length
+            ? phase.rubricDimensions
+            : Object.keys(localSignals)
+          const phaseDimensionScores = dimensions.map((dimName) =>
+            buildDimensionScore(dimName, localSignals[dimName] ?? [])
+          )
+          const phaseOverall = phaseDimensionScores.length
+            ? Math.round(
+                phaseDimensionScores.reduce((sum, d) => sum + d.score, 0) /
+                  phaseDimensionScores.length
+              )
+            : 0
+          // Phase quant results (catalogue filtered by phase membership).
+          const phaseQuant = quantResults.filter((q) => q.phaseId === phase.id)
+          const phaseSql = sqlResults.filter((q) => q.phaseId === phase.id)
+          return {
+            phaseId: phase.id,
+            label: phase.label,
+            ...(phase.description ? { description: phase.description } : {}),
+            overallScore: phaseOverall,
+            dimensionScores: phaseDimensionScores,
+            quantResults: phaseQuant,
+            ...(phaseSql.length ? { sqlResults: phaseSql } : {}),
+          }
+        })
+      }
+
+      return {
+        id: crypto.randomUUID(),
+        userId: userId ?? 'guest',
+        scenarioId: scenario.scenarioId,
+        track: scenario.track,
+        completedAt: new Date().toISOString(),
+        overallScore,
+        dimensionScores,
+        choiceSequence: Object.values(st.choicesMade),
+        ...(phaseScores ? { phaseScores } : {}),
+        ...(quantResults.length ? { quantResults } : {}),
+        ...(sqlResults.length ? { sqlResults } : {}),
+      }
+    },
+    [caseShown, state, userId]
+  )
 
   const isComplete = currentNode?.type === 'feedback'
   // Step counter counts decision *and* quant submissions — both are

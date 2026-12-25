@@ -71,6 +71,7 @@ import {
   toolSecret,
   type LtiSession,
 } from './lti-session'
+import { publicFetch } from '../public-url'
 
 /** Bounds for the launch's custom `attempt` and `timeLimitMinutes` claims. */
 const MAX_ATTEMPT = 100
@@ -166,7 +167,7 @@ export function safeReturnUrl(value: unknown, issuer: string | undefined): strin
 @Injectable()
 export class LtiToolService {
   /** Injectable for tests. */
-  fetchImpl: typeof fetch = (...args) => fetch(...args)
+  fetchImpl: typeof fetch = publicFetch
   /** Injectable for tests. */
   platformTimeoutMs = PLATFORM_FETCH_TIMEOUT_MS
   now: () => number = () => Date.now()
@@ -423,6 +424,16 @@ export class LtiToolService {
     }
     const row = await this.prisma.scenario.findUnique({ where: { scenarioId: ref } })
     if (!row || row.status !== 'published') throw new LtiError('Interview not found', 404)
+    // An institution's own scenario is for its own agency's learners: another platform may launch only the
+    // platform's own, and a Learn Differently cohort only one of an institution in its agency.
+    if (
+      row.institutionId &&
+      !(
+        reg.id === BUILT_IN_ID &&
+        (await this.cohortInAgencyOf(claims[CLAIM.context]?.id, row.institutionId))
+      )
+    )
+      throw new LtiError('Interview not found', 404)
     if (!isTypedPlaceholder(row.data)) {
       const token = signSession({
         ...who,
@@ -799,6 +810,28 @@ export class LtiToolService {
         returnUrl: claims.returnUrl ?? returnUrl(),
       }),
     }
+  }
+
+  /** Whether the launching cohort (the context id) belongs to the agency the institution sits under. */
+  private async cohortInAgencyOf(contextId: unknown, institutionId: string): Promise<boolean> {
+    if (typeof contextId !== 'string' || !contextId) return false
+    return runAsSystem(async () => {
+      const cohort = await this.prisma.cohort.findUnique({
+        where: { id: contextId },
+        select: { agencyId: true },
+      })
+      if (!cohort?.agencyId) return false
+      let id: string | null = institutionId
+      for (let hops = 0; id && hops < 8; hops++) {
+        if (id === cohort.agencyId) return true
+        const inst: { parentId: string | null } | null = await this.prisma.institution.findUnique({
+          where: { id },
+          select: { parentId: true },
+        })
+        id = inst?.parentId ?? null
+      }
+      return false
+    })
   }
 
   private async loadInterview(ref: string): Promise<InterviewSource> {

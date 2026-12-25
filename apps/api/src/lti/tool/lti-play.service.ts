@@ -24,6 +24,12 @@ import type { LtiStore } from '../lti-store'
 import type { LtiSession } from './lti-session'
 import { LtiToolService } from './lti-tool.service'
 
+/**
+ * Who a play belongs to and where it is kept: an LTI session, or a standalone play a signed-in learner started
+ * (`StandalonePlayController`). `jti` names the play's stored state; `exp` is when it may be forgotten.
+ */
+export type PlaySession = Pick<LtiSession, 'sub' | 'ref' | 'jti' | 'exp'>
+
 const RATE_WINDOW_S = 60
 const PLAY_PER_MINUTE_PER_LEARNER = 60
 /** The state outlives the session by this long, so a late score retry still finds it. */
@@ -59,6 +65,9 @@ interface QuantAnswerIn {
   fields?: Record<string, number>
   variables?: Record<string, number>
 }
+
+/** A finished play's answers and the server's grades of them. */
+export type FinishedRun = Pick<PlayState, 'choices' | 'quant' | 'sql' | 'hints'>
 
 /** What a reload needs to pick the play up again: the position and the answers given so far. */
 export interface PlayView {
@@ -119,7 +128,7 @@ export class LtiPlayService {
 
   // ── Reads ────────────────────────────────────────────────────────────────
 
-  async view(session: LtiSession): Promise<PlayView> {
+  async view(session: PlaySession): Promise<PlayView> {
     await this.limit(session)
     const scenario = await this.scenario(session)
     const state = await this.resume(session, scenario)
@@ -133,9 +142,20 @@ export class LtiPlayService {
     }
   }
 
+  /**
+   * What the learner did in a finished play, as the server graded it (null until the play reaches its end): the
+   * review page is built from this, not from what the browser remembers.
+   */
+  async finishedRun(session: PlaySession): Promise<FinishedRun | null> {
+    const scenario = await this.scenario(session)
+    const state = await this.load(session)
+    if (!state || this.typeOf(scenario, state.node) !== 'feedback') return null
+    return { choices: state.choices, quant: state.quant, sql: state.sql, hints: state.hints }
+  }
+
   // ── Answers ──────────────────────────────────────────────────────────────
 
-  choose(session: LtiSession, nodeId: unknown, choiceId: unknown): Promise<PlayStep> {
+  choose(session: PlaySession, nodeId: unknown, choiceId: unknown): Promise<PlayStep> {
     return this.answering(session, nodeId, 'decision', async ({ scenario, node, state }) => {
       const choice =
         typeof choiceId === 'string' ? node.choices?.find((c) => c.id === choiceId) : undefined
@@ -146,7 +166,7 @@ export class LtiPlayService {
     })
   }
 
-  grantQuant(session: LtiSession, nodeId: unknown, answer: unknown): Promise<QuantGrade> {
+  grantQuant(session: PlaySession, nodeId: unknown, answer: unknown): Promise<QuantGrade> {
     return this.answering(session, nodeId, 'quant', async ({ scenario, node, state }) => {
       const { clean, values } = this.parseQuant(node, answer)
       const results = gradeQuant(node, values)
@@ -166,7 +186,7 @@ export class LtiPlayService {
     })
   }
 
-  gradeSql(session: LtiSession, nodeId: unknown, sql: unknown): Promise<SqlGrade> {
+  gradeSql(session: PlaySession, nodeId: unknown, sql: unknown): Promise<SqlGrade> {
     return this.answering(session, nodeId, 'sql', async ({ scenario, node, state }) => {
       const spec = node.sql!
       if (typeof sql !== 'string' || !sql.trim() || sql.length > MAX_SQL_CHARS)
@@ -215,7 +235,7 @@ export class LtiPlayService {
   }
 
   /** Reveals the hint on the node the learner is on, and records that it was used. */
-  async hint(session: LtiSession, nodeId: unknown): Promise<{ hint: string; footnote?: string }> {
+  async hint(session: PlaySession, nodeId: unknown): Promise<{ hint: string; footnote?: string }> {
     await this.limit(session)
     return this.locked(session, async (held) => {
       const scenario = await this.scenario(session)
@@ -239,8 +259,17 @@ export class LtiPlayService {
    * score. Safe to repeat: a retry after a failed post reuses the stored result.
    */
   async complete(session: LtiSession): Promise<{ score: number; returnUrl: string }> {
+    const resultId = await this.record(session)
+    return this.tool.complete(session, resultId)
+  }
+
+  /**
+   * Scores the finished play from what the server recorded and stores the result, once: a repeat returns the same
+   * result id. Standalone plays end here; a launched play then posts the score (`complete`).
+   */
+  async record(session: PlaySession): Promise<string> {
     await this.limit(session)
-    const resultId = await this.locked(session, async (held) => {
+    return this.locked(session, async (held) => {
       const scenario = await this.scenario(session)
       const state = await this.load(session)
       if (!state || this.typeOf(scenario, state.node) !== 'feedback')
@@ -281,14 +310,13 @@ export class LtiPlayService {
       await this.save(session, state)
       return id
     })
-    return this.tool.complete(session, resultId)
   }
 
   // ── Internals ────────────────────────────────────────────────────────────
 
   /** The shared shape of an answer: right node, right kind, once, in order, under the lock. */
   private async answering<T extends PlayStep>(
-    session: LtiSession,
+    session: PlaySession,
     nodeId: unknown,
     kind: SimNode['type'],
     grade: (c: { scenario: SimScenario; node: SimNode; state: PlayState }) => Promise<T>
@@ -353,7 +381,7 @@ export class LtiPlayService {
   }
 
   /** The play, refused (not crashed) when the author has since removed the node it is on. */
-  private async resume(session: LtiSession, scenario: SimScenario): Promise<PlayState> {
+  private async resume(session: PlaySession, scenario: SimScenario): Promise<PlayState> {
     const state = await this.load(session)
     if (!state) return this.fresh(scenario)
     if (this.typeOf(scenario, state.node) === undefined) throw new LtiError(CHANGED, 409)
@@ -398,7 +426,7 @@ export class LtiPlayService {
     return { clean, values }
   }
 
-  private async scenario(session: LtiSession): Promise<SimScenario> {
+  private async scenario(session: PlaySession): Promise<SimScenario> {
     const row = await this.prisma.scenario.findUnique({ where: { scenarioId: session.ref } })
     if (!row || row.status !== 'published') throw new LtiError('Scenario not found', 404)
     const data = row.data as unknown as Partial<SimScenario> | null
@@ -407,15 +435,15 @@ export class LtiPlayService {
     return { ...data, scenarioId: row.scenarioId } as SimScenario
   }
 
-  private ttl(session: LtiSession): number {
+  private ttl(session: PlaySession): number {
     return Math.max(1, Math.ceil(session.exp - this.now() / 1000) + STATE_GRACE_S)
   }
 
-  private load(session: LtiSession): Promise<PlayState | null> {
+  private load(session: PlaySession): Promise<PlayState | null> {
     return this.store.peek<PlayState>('lti-play', session.jti)
   }
 
-  private save(session: LtiSession, state: PlayState): Promise<void> {
+  private save(session: PlaySession, state: PlayState): Promise<void> {
     return this.store.put('lti-play', session.jti, state, this.ttl(session))
   }
 
@@ -426,7 +454,7 @@ export class LtiPlayService {
    * this request still holds the lock; call it before saving.
    */
   private async locked<T>(
-    session: LtiSession,
+    session: PlaySession,
     fn: (held: () => Promise<void>) => Promise<T>
   ): Promise<T> {
     for (let i = 0; i < LOCK_TRIES; i++) {
@@ -448,7 +476,7 @@ export class LtiPlayService {
     throw new LtiError('Another request is in progress. Please try again.', 503)
   }
 
-  private async limit(session: LtiSession) {
+  private async limit(session: PlaySession) {
     if (
       (await this.store.count('rl:tool-play', session.sub, RATE_WINDOW_S)) >
       PLAY_PER_MINUTE_PER_LEARNER

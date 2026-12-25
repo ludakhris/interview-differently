@@ -78,10 +78,19 @@ export function onPlayConflict(listener: () => void): () => void {
   return () => conflictListeners.delete(listener)
 }
 
-async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+/**
+ * A request to a play API: a launched play's (`/lti/tool/play`) or a standalone play's (`/me/plays/<id>`), which
+ * answer alike.
+ */
+export async function playCall<T>(
+  base: string,
+  method: 'GET' | 'POST',
+  path: string,
+  body?: unknown
+): Promise<T> {
   let res: Response
   try {
-    res = await fetch(`${API_URL}/api/lti/tool/play${path}`, {
+    res = await fetch(`${API_URL}/api${base}${path}`, {
       method,
       headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -100,6 +109,9 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
   }
   return data as T
 }
+
+const call = <T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> =>
+  playCall<T>('/lti/tool/play', method, path, body)
 
 export const fetchPlay = (): Promise<PlayView> => call('GET', '')
 

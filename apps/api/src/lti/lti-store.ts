@@ -1,3 +1,5 @@
+import { HttpException } from '@nestjs/common'
+
 /**
  * Shared single-use state for both sides of the LTI connection: launch hints, client-assertion
  * ids, login state, submission tokens and rate-limit counters. Every operation is atomic and
@@ -88,4 +90,27 @@ export class MemoryLtiStore implements LtiStore {
     this.set(scope, key, null, ttlSec)
     return 1
   }
+}
+
+/** Per-day window for usage caps on calls that cost money. */
+export const DAY_S = 24 * 60 * 60
+
+/**
+ * Counts one call by `key` (a user id) in `scope` and throws a 429 once there have been more than `limit` in the
+ * window. For signed-in callers as well as LTI sessions: what a call costs does not depend on how it was reached.
+ */
+export async function enforceLimit(
+  store: LtiStore,
+  scope: string,
+  key: string,
+  limit: number,
+  windowS: number
+): Promise<void> {
+  if ((await store.count(`rl:${scope}`, key, windowS)) <= limit) return
+  throw new HttpException(
+    windowS >= DAY_S
+      ? 'You have reached today’s limit for this. Try again tomorrow.'
+      : 'Too many requests. Wait a minute and try again.',
+    429
+  )
 }

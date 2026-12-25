@@ -10,8 +10,11 @@ import {
 import { Reflector } from '@nestjs/core'
 import { STANDALONE_AGENCY_ID } from '../core/standalone-agency'
 import { identifyCaller } from '../core/tenant-context'
+import { adminInstitutionIds } from './admin-scope'
 import { ClerkService } from './clerk.service'
 import { PrismaService } from '../prisma/prisma.service'
+
+export { LEGACY_GRANT_CUTOFF } from './admin-scope'
 
 /**
  * Guard for admin-only endpoints.
@@ -66,12 +69,7 @@ export class AdminGuard implements CanActivate {
     if (role === 'admin') {
       // Full admin always allowed.
     } else if (allowInstitutionAdmin && role === 'institution-admin') {
-      const memberships = await this.prisma.membership.findMany({
-        where: { userId },
-        select: { institutionId: true },
-        distinct: ['institutionId'],
-      })
-      request.institutionIds = memberships.map((m) => m.institutionId)
+      request.institutionIds = await adminInstitutionIds(this.clerk, this.prisma, userId)
     } else {
       this.logger.debug(`Access denied for ${userId} (role=${role ?? 'none'})`)
       throw new ForbiddenException('Admin role required')

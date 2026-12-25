@@ -12,6 +12,7 @@ import { PlatformRegistryService } from './platform-registry.service'
 import { PlatformsController } from './platforms.controller'
 import { ToolRegistrationController } from './registration.controller'
 import { ToolRegistrationService } from './registration.service'
+import { StandalonePlayController } from './standalone-play.controller'
 
 /** Interview Differently as an LTI 1.3 tool (#63). */
 @Module({
@@ -22,7 +23,12 @@ import { ToolRegistrationService } from './registration.service'
     SqlRunnerModule,
     CheckpointsModule,
   ],
-  controllers: [LtiToolController, ToolRegistrationController, PlatformsController],
+  controllers: [
+    LtiToolController,
+    ToolRegistrationController,
+    PlatformsController,
+    StandalonePlayController,
+  ],
   providers: [
     LtiToolService,
     LtiPlayService,

@@ -79,6 +79,33 @@ describe('ImmersiveSessionsController for an LTI session', () => {
   })
 })
 
+describe('ImmersiveSessionsController limits for a signed-in user', () => {
+  it('rate limits writes per minute, as for a launched session', async () => {
+    const { c } = setup(null)
+    const req = { userId: 'u1' } as never
+    for (let i = 0; i < 20; i++) await c.createSession(req, { scenarioId: 'S1' })
+    await expect(c.createSession(req, { scenarioId: 'S1' })).rejects.toMatchObject({ status: 429 })
+  })
+
+  it('caps the interviews started in a day', async () => {
+    jest.useFakeTimers()
+    try {
+      const { c } = setup(null)
+      const req = { userId: 'u1' } as never
+      for (let i = 0; i < 50; i++) {
+        if (i % 20 === 0) jest.advanceTimersByTime(61_000)
+        await c.createSession(req, { scenarioId: 'S1' })
+      }
+      jest.advanceTimersByTime(61_000)
+      await expect(c.createSession(req, { scenarioId: 'S1' })).rejects.toMatchObject({
+        status: 429,
+      })
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+})
+
 describe('ImmersiveSessionsController session creation', () => {
   it('does not abandon other sessions for a signed-in (non-LTI) user', async () => {
     const { c, service } = setup(null)
