@@ -42,6 +42,7 @@
     "@visx/scale": "4.0.0",
     "@visx/shape": "4.0.0",
     "@visx/vendor": "4.0.0",
-    "effect": "3.22.6"
+    "effect": "3.22.6",
+    "mysql2": "3.27.0"
   }
 }
