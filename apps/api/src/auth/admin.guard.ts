@@ -14,6 +14,13 @@ import { ClerkService } from './clerk.service'
 import { PrismaService } from '../prisma/prisma.service'
 
 /**
+ * When institution-admins began to carry the list of institutions they were promoted for. One promoted
+ * earlier, with no list, manages the institutions it had joined before this time; promoting it again
+ * (Admin → Users) records the list.
+ */
+export const LEGACY_GRANT_CUTOFF = new Date('2026-12-26T00:00:00Z')
+
+/**
  * Guard for admin-only endpoints.
  *
  * Verifies a Clerk Bearer JWT and confirms the user's `publicMetadata.role`
@@ -66,8 +73,16 @@ export class AdminGuard implements CanActivate {
     if (role === 'admin') {
       // Full admin always allowed.
     } else if (allowInstitutionAdmin && role === 'institution-admin') {
+      // An institution-admin manages the institutions it was promoted for and still belongs to. Someone
+      // promoted before that list was kept manages the institutions it had joined by then.
+      const granted = await this.clerk.getAdminInstitutions(userId)
       const memberships = await this.prisma.membership.findMany({
-        where: { userId },
+        where: {
+          userId,
+          ...(granted
+            ? { institutionId: { in: granted } }
+            : { createdAt: { lt: LEGACY_GRANT_CUTOFF } }),
+        },
         select: { institutionId: true },
         distinct: ['institutionId'],
       })

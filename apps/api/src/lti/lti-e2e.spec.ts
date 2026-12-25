@@ -578,7 +578,7 @@ describe('LTI 1.3 launch and score return (end to end)', () => {
       const list = await api(token, '/scenarios')
       expect(list.status).toBe(200)
       expect(prisma.scenario.findMany).toHaveBeenLastCalledWith(
-        expect.objectContaining({ where: { institutionId: null } })
+        expect.objectContaining({ where: { institutionId: null, status: 'published' } })
       )
 
       const scn = await api(token, '/scenarios/ops-001')
@@ -601,7 +601,7 @@ describe('LTI 1.3 launch and score return (end to end)', () => {
         method: 'POST',
         body: JSON.stringify({ id: 'forged', scenarioId: 'ops-001', overallScore: 100 }),
       })
-      expect(forged.status).toBe(403)
+      expect(forged.status).toBe(404)
       expect(stored.forged).toBeUndefined()
 
       // an early hand-back is refused until the play is finished
@@ -726,7 +726,7 @@ describe('LTI 1.3 launch and score return (end to end)', () => {
             body: JSON.stringify({ scenarioId: 'scn-1' }),
           })
         ).status
-      ).toBe(403)
+      ).toBe(404) // no such route: results are stored only by the server-graded play
       expect((await api(token, '/scenarios/ops-001', { method: 'DELETE' })).status).toBe(403)
       expect((await api(`${token}x`, '/scenarios/ops-001')).status).toBe(401)
       const noToken = await fetch(`${base}/lti/tool/complete`, { method: 'POST' })

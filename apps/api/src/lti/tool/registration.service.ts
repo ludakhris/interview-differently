@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { LtiError, newId, readCapped } from '../lti-spec'
 import { LTI_STORE, type LtiStore } from '../lti-store'
-import { publicHttpsUrl } from '../public-url'
+import { publicFetch, publicHttpsUrl } from '../public-url'
 import {
   parsePlatformConfiguration,
   parseRegistrationResponse,
@@ -25,7 +25,7 @@ export const MAX_PENDING = 50
 @Injectable()
 export class ToolRegistrationService {
   /** Injectable for tests. */
-  fetchImpl: typeof fetch = (...args) => fetch(...args)
+  fetchImpl: typeof fetch = publicFetch
   /** Injectable for tests. */
   timeoutMs = FETCH_TIMEOUT_MS
 

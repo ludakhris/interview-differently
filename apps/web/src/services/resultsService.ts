@@ -22,19 +22,6 @@ export interface CompetencyProfile {
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
 
-export async function saveResult(
-  result: ScenarioResult & { scenarioTitle: string }
-): Promise<void> {
-  const res = await fetch(`${API_URL}/api/results`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-    body: JSON.stringify(result),
-  })
-  if (!res.ok) {
-    console.warn('Failed to persist simulation result:', res.status)
-  }
-}
-
 /**
  * Records the start of a traditional simulation. Powers the completion-rate
  * metric on institution analytics — denominator is count(SimulationAttempt),

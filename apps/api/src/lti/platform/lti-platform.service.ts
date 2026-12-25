@@ -48,6 +48,7 @@ import {
   toolAnyById,
   toolById,
 } from './lti-platform-config'
+import { publicFetch } from '../public-url'
 
 const MAX_BRAND_HOPS = 5
 const HINT_TTL_S = 60
@@ -92,7 +93,7 @@ export class LtiPlatformService {
   private readonly hintSecret: Buffer
   private readonly toolKeys = new Map<string, ReturnType<typeof jwksKeyResolver>>()
   /** Injectable for tests. */
-  fetchImpl: typeof fetch = (...args) => fetch(...args)
+  fetchImpl: typeof fetch = publicFetch
 
   constructor(
     private readonly prisma: PrismaService,

@@ -15,9 +15,17 @@ import { InlineExhibits } from '@/components/InlineExhibits'
 import { KeyDataPanel, isKeyDataLayout } from '@/components/keydata/KeyDataPanel'
 import { QuantNode } from '@/components/quant/QuantNode'
 import { SqlNode } from '@/components/sql/SqlNode'
-import { saveResult, recordSimulationAttempt } from '@/services/resultsService'
+import { recordSimulationAttempt } from '@/services/resultsService'
 import { completeLtiPlay } from '@/services/ltiService'
 import { ltiPlayGrader, type PlayView } from '@/services/ltiPlayService'
+import {
+  completeStandalonePlay,
+  fetchReviewScenario,
+  fetchStandalonePlay,
+  standaloneGrader,
+  startPlay,
+  type StandalonePlay,
+} from '@/services/standalonePlayService'
 import { PlayGraderProvider } from '@/components/PlayGraderContext'
 import { LtiScoreSent } from '@/components/LtiScoreSent'
 import { useSimulation, type RemotePlay } from '@/hooks/useSimulation'
@@ -58,6 +66,37 @@ export function SimulationPage({
 
   const scenario = isPreview ? previewScenario : liveScenario
 
+  // A signed-in learner's own play is graded on the server, like a launched one: start it (or pick up the one
+  // this tab began) once the case has loaded. The builder's preview grades in the browser, as before.
+  const standalone = !ltiMode && !isPreview && isLoaded && !!isSignedIn
+  const [play, setPlay] = useState<StandalonePlay | null>(null)
+  const [playFailed, setPlayFailed] = useState(false)
+  useEffect(() => {
+    if (!standalone || !scenarioId || !liveScenario) return
+    let cancelled = false
+    const key = `play-${scenarioId}`
+    const fresh = () =>
+      startPlay(scenarioId).then((p) => {
+        sessionStorage.setItem(key, p.playId)
+        return p
+      })
+    const kept = sessionStorage.getItem(key)
+    const resumed = kept
+      ? fetchStandalonePlay(kept).then((view) => (view.done ? fresh() : { playId: kept, view }))
+      : Promise.reject(new Error('no play'))
+    resumed
+      .catch(fresh)
+      .then((p) => {
+        if (!cancelled) setPlay(p)
+      })
+      .catch(() => {
+        if (!cancelled) setPlayFailed(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [standalone, scenarioId, liveScenario])
+
   // Hard gate at the wrapper level — unsigned visitors never instantiate
   // SimulationContent and never call useSimulation, so the absence of
   // `scenario.nodes` (the summary form returned by the API for guests)
@@ -81,7 +120,17 @@ export function SimulationPage({
     )
   }
 
-  if ((isLoading && !isPreview) || !scenario) {
+  if (standalone && playFailed) {
+    return (
+      <div className="min-h-screen bg-surface flex items-center justify-center px-6">
+        <p className="text-fg text-[15px] text-center max-w-md">
+          We could not start this simulation. Refresh the page to try again.
+        </p>
+      </div>
+    )
+  }
+
+  if ((isLoading && !isPreview) || !scenario || (standalone && !play)) {
     return (
       <div className="min-h-screen bg-surface flex items-center justify-center">
         <p className="text-slate-mid text-[14px]">Loading simulation...</p>
@@ -109,13 +158,13 @@ export function SimulationPage({
       isPreview={isPreview}
       ltiMode={ltiMode}
       playInit={playInit}
+      play={standalone ? play : null}
     />
   )
-  return ltiMode ? (
-    <PlayGraderProvider value={ltiPlayGrader}>{content}</PlayGraderProvider>
-  ) : (
-    content
-  )
+  if (ltiMode) return <PlayGraderProvider value={ltiPlayGrader}>{content}</PlayGraderProvider>
+  if (standalone && play)
+    return <PlayGraderProvider value={standaloneGrader(play.playId)}>{content}</PlayGraderProvider>
+  return content
 }
 
 const contextSectionLabel: Record<string, string> = {
@@ -135,6 +184,7 @@ function SimulationContent({
   isPreview = false,
   ltiMode = false,
   playInit,
+  play = null,
 }: {
   scenario: Scenario
   scenarioId: string
@@ -142,6 +192,8 @@ function SimulationContent({
   isPreview?: boolean
   ltiMode?: boolean
   playInit?: PlayView
+  /** A signed-in learner's server-graded play (null in the builder's preview). */
+  play?: StandalonePlay | null
 }) {
   const navigate = useNavigate()
   const builderPath = `/builder/${scenarioId}`
@@ -168,10 +220,19 @@ function SimulationContent({
     void recordSimulationAttempt({ userId, scenarioId, track: scenario.track })
   }, [isLoaded, isSignedIn, userId, scenarioId, scenario.track, isPreview])
 
-  const remote = useMemo<RemotePlay | undefined>(
-    () => (ltiMode && playInit ? { grader: ltiPlayGrader, initial: playInit } : undefined),
-    [ltiMode, playInit]
-  )
+  // the server could not score a finished standalone play; the learner can ask again
+  const [finishFailed, setFinishFailed] = useState(false)
+  const [finishTry, setFinishTry] = useState(0)
+  const remote = useMemo<RemotePlay | undefined>(() => {
+    if (ltiMode && playInit) return { grader: ltiPlayGrader, initial: playInit }
+    if (play)
+      return {
+        grader: standaloneGrader(play.playId),
+        initial: play.view,
+        refresh: () => fetchStandalonePlay(play.playId),
+      }
+    return undefined
+  }, [ltiMode, playInit, play])
 
   const {
     currentNode,
@@ -211,11 +272,26 @@ function SimulationContent({
     if (isPreview) {
       // Preview mode: skip writing results; return to builder canvas
       setTimeout(() => navigate(`/builder/${scenarioId}`), 600)
-    } else {
-      const result = computeResult()
-      sessionStorage.setItem(`result-${scenarioId}`, JSON.stringify(result))
-      if (isSignedIn) void saveResult({ ...result, scenarioTitle: scenario.title })
-      setTimeout(() => navigate(`/scenario/${scenarioId}/feedback`), 600)
+    } else if (play) {
+      // The server scores the play and stores the result; the breakdown on the review page is built from the
+      // whole case, which the server hands over now that the play is over.
+      Promise.all([completeStandalonePlay(play.playId), fetchReviewScenario(play.playId)])
+        .then(([stored, full]) => {
+          const breakdown = computeResult(full)
+          const result = {
+            ...breakdown,
+            id: stored.id,
+            overallScore: stored.overallScore,
+            dimensionScores: breakdown.dimensionScores.map((d) => {
+              const s = stored.dimensionScores.find((x) => x.dimension === d.dimension)
+              return s ? { ...d, score: s.score } : d
+            }),
+          }
+          sessionStorage.removeItem(`play-${scenarioId}`)
+          sessionStorage.setItem(`result-${scenarioId}`, JSON.stringify(result))
+          navigate(`/scenario/${scenarioId}/feedback`)
+        })
+        .catch(() => setFinishFailed(true))
     }
   }, [
     isComplete,
@@ -224,9 +300,9 @@ function SimulationContent({
     scenarioId,
     navigate,
     computeResult,
-    isSignedIn,
-    scenario.title,
     ltiMode,
+    play,
+    finishTry,
   ])
 
   // LTI hand-back: ask the API to score the play it recorded and report it to LearnDifferently,
@@ -339,8 +415,21 @@ function SimulationContent({
           <p className="font-display font-bold text-[18px] text-fg">
             {isPreview
               ? 'Preview complete — returning to builder...'
-              : 'Evaluating your responses...'}
+              : finishFailed
+                ? 'We could not score your responses.'
+                : 'Evaluating your responses...'}
           </p>
+          {finishFailed && (
+            <button
+              onClick={() => {
+                setFinishFailed(false)
+                setFinishTry((n) => n + 1)
+              }}
+              className="mt-6 bg-primary hover:bg-accent text-on-primary font-display font-semibold text-[14px] px-8 py-3 rounded-lg transition-colors"
+            >
+              Try again
+            </button>
+          )}
         </div>
       </div>
     )

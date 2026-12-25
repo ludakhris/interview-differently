@@ -2,6 +2,7 @@ import { runAsSystem } from '../core/tenant-context'
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -143,9 +144,17 @@ export class MeService {
     } else if (input.institutionId) {
       const inst = await this.prisma.institution.findUnique({
         where: { id: input.institutionId },
-        select: { id: true },
+        select: { id: true, emailDomain: true },
       })
       if (!inst) throw new NotFoundException(`Institution ${input.institutionId} not found`)
+      // Joining without a key is only for the institution the caller's verified email belongs to (the welcome
+      // page's suggestion); anyone else needs a cohort join key or an admin.
+      const domain = extractDomain(await this.clerk.getVerifiedEmail(userId, 'interview'))
+      const own = inst.emailDomain?.trim().toLowerCase()
+      if (!own || !domain || !candidateDomains(domain).includes(own))
+        throw new ForbiddenException(
+          'Join with your institution email address, or ask for a cohort join key'
+        )
       institutionId = inst.id
     } else {
       throw new BadRequestException('Provide either joinKey or institutionId')

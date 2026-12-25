@@ -71,6 +71,7 @@ import {
   toolSecret,
   type LtiSession,
 } from './lti-session'
+import { publicFetch } from '../public-url'
 
 /** Bounds for the launch's custom `attempt` and `timeLimitMinutes` claims. */
 const MAX_ATTEMPT = 100
@@ -166,7 +167,7 @@ export function safeReturnUrl(value: unknown, issuer: string | undefined): strin
 @Injectable()
 export class LtiToolService {
   /** Injectable for tests. */
-  fetchImpl: typeof fetch = (...args) => fetch(...args)
+  fetchImpl: typeof fetch = publicFetch
   /** Injectable for tests. */
   platformTimeoutMs = PLATFORM_FETCH_TIMEOUT_MS
   now: () => number = () => Date.now()
@@ -423,6 +424,8 @@ export class LtiToolService {
     }
     const row = await this.prisma.scenario.findUnique({ where: { scenarioId: ref } })
     if (!row || row.status !== 'published') throw new LtiError('Interview not found', 404)
+    // An institution's own scenario is for its learners: another platform may launch only the platform's own.
+    if (row.institutionId && reg.id !== BUILT_IN_ID) throw new LtiError('Interview not found', 404)
     if (!isTypedPlaceholder(row.data)) {
       const token = signSession({
         ...who,

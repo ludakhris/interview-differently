@@ -18,6 +18,7 @@ import { AdminGuard, InstitutionAdminAllowed } from '../../auth/admin.guard'
 import { InstitutionScope, type AdminRequest } from '../../auth/scope'
 import { SESSION_BEARER_PREFIX } from '../../lti/tool/lti-session'
 import { LtiSessionGuard, type LtiRequest } from '../../lti/tool/lti-session.guard'
+import { identifyCaller } from '../../core/tenant-context'
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Scenario = any
 
@@ -114,5 +115,6 @@ async function viewerFrom(clerk: ClerkService, authHeader?: string): Promise<Vie
   if (!token || token.startsWith(SESSION_BEARER_PREFIX)) return null
   const userId = await clerk.verifyBearerToken(token)
   if (!userId) return null
+  identifyCaller({ userId })
   return { userId, role: await clerk.getRole(userId) }
 }

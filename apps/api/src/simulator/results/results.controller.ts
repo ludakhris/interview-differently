@@ -13,20 +13,21 @@ import {
   UseGuards,
 } from '@nestjs/common'
 import { ResultsService } from './results.service'
-import type { CreateResultDto } from './results.types'
 import { ClerkService } from '../../auth/clerk.service'
 import { assertOwnerOrAdmin, type AuthedRequest } from '../../auth/owner'
-import { LTI_STORE, type LtiStore } from '../../lti/lti-store'
+import { DAY_S, LTI_STORE, enforceLimit, type LtiStore } from '../../lti/lti-store'
 import { AuthenticatedOrLtiGuard, type LtiRequest } from '../../lti/tool/lti-session.guard'
 
 type Req = AuthedRequest & Pick<LtiRequest, 'lti'>
 
-const LTI_WRITES_PER_MINUTE = 20
+const WRITES_PER_MINUTE = 20
+/** AI feedback a learner may have written in a day (a result's feedback is written once, then read back). */
+const AI_FEEDBACK_PER_DAY = 100
 
 /**
- * Simulation results. Every route needs a signed-in user; writes are
- * stamped with the caller's userId (the body's is ignored) and reads are
- * own-or-admin (#27). An LTI session (#63) is limited by the guard to its own scenario and, here,
+ * Simulation results. Every route needs a signed-in user; reads are own-or-admin (#27). Results are
+ * written only by the server-graded plays (LtiPlayService, standalone or launched), never from a score
+ * the browser sends. An LTI session (#63) is limited by the guard to its own scenario and, here,
  * to its own results.
  */
 @Controller('results')
@@ -38,17 +39,9 @@ export class ResultsController {
     @Inject(LTI_STORE) private readonly store: LtiStore
   ) {}
 
-  /** An LTI session may post at most 20 a minute per route; 429 over that. */
-  private async limit(req: Req, scope: string) {
-    if (!req.lti) return
-    if ((await this.store.count(`rl:${scope}`, req.userId, 60)) > LTI_WRITES_PER_MINUTE)
-      throw new HttpException('Too many requests. Wait a minute and try again.', 429)
-  }
-
-  @Post()
-  @HttpCode(201)
-  async create(@Req() req: Req, @Body() dto: CreateResultDto) {
-    return this.resultsService.create({ ...dto, userId: req.userId })
+  /** Every caller (signed in or launched) may post at most 20 a minute per route; 429 over that. */
+  private limit(req: Req, scope: string) {
+    return enforceLimit(this.store, scope, req.userId, WRITES_PER_MINUTE, 60)
   }
 
   /**
@@ -91,6 +84,9 @@ export class ResultsController {
   async getAiFeedback(@Req() req: AuthedRequest, @Param('id') id: string) {
     const result = await this.resultsService.getById(id)
     await assertOwnerOrAdmin(this.clerk, req, result.userId)
+    // only writing the feedback costs an AI call; reading it back does not count
+    if (!result.aiFeedback)
+      await enforceLimit(this.store, 'ai-feedback', req.userId, AI_FEEDBACK_PER_DAY, DAY_S)
     try {
       return await this.resultsService.getOrGenerateAiFeedback(id)
     } catch (err: unknown) {

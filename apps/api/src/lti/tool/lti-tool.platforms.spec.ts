@@ -239,6 +239,20 @@ describe('launch uses the platform the login was for', () => {
     expect(h.calls.map((c) => c.url)).not.toContain(`${ENV_ISS}/api/lti/platform/jwks`)
   })
 
+  it("launches an institution's own scenario only from the built-in platform", async () => {
+    const h = setup()
+    h.prisma.scenario.findUnique.mockResolvedValue({
+      ...textScenario,
+      institutionId: 'inst-1',
+    } as never)
+    const b = await login(h, 'https://b.example')
+    await expect(h.svc.launch(asB(b.nonce), b.state, b.state)).rejects.toThrow(
+      'Interview not found'
+    )
+    const a = await login(h, ENV_ISS)
+    expect(sessionOf(await h.svc.launch(asA(a.nonce), a.state, a.state)).ref).toBe('S1')
+  })
+
   it('refuses a token from another platform presented on this login', async () => {
     const h = setup()
     // a login for B, finished with a token platform C signed (same client id, valid for C)

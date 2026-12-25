@@ -132,8 +132,19 @@ export class CohortsService {
     }
     const current = await this.clerk.getRole(userId)
     if (current === 'admin') throw new BadRequestException('Full admins are managed in Clerk')
-    const memberships = await this.prisma.membership.count({ where: { userId } })
-    if (memberships === 0) throw new BadRequestException('User is not a member of any institution')
+    const memberships = await this.prisma.membership.findMany({
+      where: { userId },
+      select: { institutionId: true },
+      distinct: ['institutionId'],
+    })
+    if (memberships.length === 0)
+      throw new BadRequestException('User is not a member of any institution')
+    // The promotion covers the institutions the person belongs to now; joining another later (as a learner)
+    // does not make them its admin.
+    await this.clerk.setAdminInstitutions(
+      userId,
+      role ? memberships.map((m) => m.institutionId) : null
+    )
     await this.clerk.setRole(userId, role)
   }
 

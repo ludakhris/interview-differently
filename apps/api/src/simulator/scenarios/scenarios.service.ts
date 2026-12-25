@@ -60,8 +60,10 @@ export class ScenariosService {
    * Track-meta is marketing copy and stays public regardless.
    */
   async findAll(viewer: Viewer | null) {
+    const author = viewer?.role === 'admin' || viewer?.role === 'institution-admin'
     const rows = await this.prisma.scenario.findMany({
-      where: this.visibleWhere(viewer),
+      // drafts are the builder's: a learner cannot play one (findOne), so it is not listed either
+      where: { ...this.visibleWhere(viewer), ...(author ? {} : { status: 'published' }) },
       orderBy: { createdAt: 'asc' },
       include: { institution: { select: { name: true } } },
     })
@@ -82,12 +84,20 @@ export class ScenariosService {
     if (!viewer) {
       throw new UnauthorizedException('Authentication required to fetch full scenario data')
     }
+    // Authors (the builder) get the whole case, drafts included. Learners get published cases only, without the
+    // answer key: standalone play is graded on the server (StandalonePlayController), as a course launch is.
+    const author = viewer.role === 'admin' || viewer.role === 'institution-admin'
     const row = await this.prisma.scenario.findFirst({
-      where: { scenarioId: id, ...this.visibleWhere(viewer) },
+      where: {
+        scenarioId: id,
+        ...this.visibleWhere(viewer),
+        ...(author ? {} : { status: 'published' }),
+      },
       include: { institution: { select: { name: true } } },
     })
     if (!row) throw new NotFoundException(`Scenario ${id} not found`)
-    return this.withOwner(row)
+    const scenario = this.withOwner(row)
+    return author ? scenario : withholdAnswerKey(scenario)
   }
 
   /**

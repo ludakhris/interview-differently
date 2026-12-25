@@ -1,57 +1,12 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common'
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
 import { PrismaService } from '../../prisma/prisma.service'
 import { AiFeedbackService, type AiFeedbackResult } from './ai-feedback.service'
-import type { CreateResultDto, CompetencyProfile } from './results.types'
+import type { CompetencyProfile } from './results.types'
 
-const MAX_DIMENSIONS = 12
-const MAX_CHOICES = 60
 const MAX_SHORT = 200
-const MAX_FEEDBACK = 5000
 
 const isString = (v: unknown, max: number, min = 0): v is string =>
   typeof v === 'string' && v.length >= min && v.length <= max
-const isScore = (v: unknown): v is number =>
-  typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100
-
-/**
- * Stopgap integrity checks on a client-submitted result (scores are still the client's; recomputing
- * them server-side is tracked separately). Throws a 400 for anything malformed.
- */
-function validateResult(dto: CreateResultDto): void {
-  const bad = (what: string): never => {
-    throw new BadRequestException(`Invalid result: ${what}`)
-  }
-  if (typeof dto !== 'object' || dto === null) bad('body')
-  if (!isString(dto.id, MAX_SHORT, 1)) bad('id')
-  if (!isString(dto.scenarioId, MAX_SHORT, 1)) bad('scenarioId')
-  if (!isString(dto.scenarioTitle, MAX_SHORT)) bad('scenarioTitle')
-  if (!isString(dto.track, MAX_SHORT)) bad('track')
-  if (!Number.isInteger(dto.overallScore) || !isScore(dto.overallScore)) bad('overallScore')
-  const dims = dto.dimensionScores
-  if (!Array.isArray(dims) || dims.length === 0 || dims.length > MAX_DIMENSIONS)
-    bad('dimensionScores')
-  for (const d of dims) {
-    if (typeof d !== 'object' || d === null) bad('dimensionScores')
-    if (!isString(d.dimension, MAX_SHORT, 1)) bad('dimension name')
-    if (!isScore(d.score)) bad('dimension score')
-    if (!isString(d.quality, MAX_SHORT) || !isString(d.feedback, MAX_FEEDBACK))
-      bad('dimension quality or feedback')
-  }
-  const choices = dto.choiceSequence
-  if (
-    !Array.isArray(choices) ||
-    choices.length > MAX_CHOICES ||
-    !choices.every((c) => isString(c, MAX_SHORT))
-  )
-    bad('choiceSequence')
-  const at = typeof dto.completedAt === 'string' ? Date.parse(dto.completedAt) : NaN
-  if (Number.isNaN(at)) bad('completedAt')
-}
 
 @Injectable()
 export class ResultsService {
@@ -75,37 +30,6 @@ export class ResultsService {
         userId: input.userId,
         scenarioId: input.scenarioId,
         track: input.track,
-      },
-    })
-  }
-
-  async create(dto: CreateResultDto) {
-    validateResult(dto)
-    const existing = await this.prisma.simulationResult.findUnique({ where: { id: dto.id } })
-    if (existing) {
-      if (existing.userId !== dto.userId) throw new ForbiddenException()
-      return existing
-    }
-
-    return this.prisma.simulationResult.create({
-      data: {
-        id: dto.id,
-        userId: dto.userId,
-        scenarioId: dto.scenarioId,
-        scenarioTitle: dto.scenarioTitle,
-        track: dto.track,
-        // a fast device clock must not lose the result: a future time is clamped to now
-        completedAt: new Date(Math.min(Date.parse(dto.completedAt), Date.now())),
-        overallScore: dto.overallScore,
-        choiceSequence: dto.choiceSequence,
-        dimensionScores: {
-          create: dto.dimensionScores.map((d) => ({
-            dimension: d.dimension,
-            score: d.score,
-            quality: d.quality,
-            feedback: d.feedback,
-          })),
-        },
       },
     })
   }

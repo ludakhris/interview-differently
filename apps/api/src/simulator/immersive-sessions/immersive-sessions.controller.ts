@@ -21,13 +21,17 @@ import { FileInterceptor } from '@nestjs/platform-express'
 import { ImmersiveSessionsService } from './immersive-sessions.service'
 import { TranscriptionService } from '../../transcription/transcription.service'
 import { ClerkService } from '../../auth/clerk.service'
-import { LTI_STORE, type LtiStore } from '../../lti/lti-store'
+import { DAY_S, LTI_STORE, enforceLimit, type LtiStore } from '../../lti/lti-store'
 import { AuthenticatedOrLtiGuard, type LtiRequest } from '../../lti/tool/lti-session.guard'
 import { assertOwnerOrAdmin, type AuthedRequest } from '../../auth/owner'
 
 type Req = AuthedRequest & Pick<LtiRequest, 'lti'>
 
-const LTI_WRITES_PER_MINUTE = 20
+const WRITES_PER_MINUTE = 20
+/** Interviews a learner may start in a day: each ends in an AI summary. */
+const SESSIONS_PER_DAY = 50
+/** Recorded answers a learner may send in a day: each is transcribed and given AI feedback. */
+const ANSWERS_PER_DAY = 200
 
 /**
  * Stored when transcription ran but heard nothing, so the answer counts as given (and scores low)
@@ -92,18 +96,20 @@ export class ImmersiveSessionsController {
     @Inject(LTI_STORE) private readonly store: LtiStore
   ) {}
 
-  /** An LTI session may write at most 20 a minute per route; 429 over that. */
-  private async limit(req: Req, scope: string) {
-    if (!req.lti) return
-    if ((await this.store.count(`rl:${scope}`, req.userId, 60)) > LTI_WRITES_PER_MINUTE)
-      throw new HttpException('Too many requests. Wait a minute and try again.', 429)
+  /**
+   * Every caller (signed in or launched) may write at most 20 a minute per route, and a day's worth of the
+   * writes that cost money (transcription and AI feedback); 429 over that.
+   */
+  private async limit(req: Req, scope: string, perDay: number) {
+    await enforceLimit(this.store, scope, req.userId, WRITES_PER_MINUTE, 60)
+    await enforceLimit(this.store, `${scope}-day`, req.userId, perDay, DAY_S)
   }
 
   @Post()
   @HttpCode(201)
   async createSession(@Req() req: Req, @Body() dto: CreateSessionDto) {
     const scenarioId = text(dto?.scenarioId, 'scenarioId', MAX_ID)
-    await this.limit(req, 'immersive-create')
+    await this.limit(req, 'immersive-create', SESSIONS_PER_DAY)
     return this.service.createSession(scenarioId, req.userId, !!req.lti)
   }
 
@@ -137,7 +143,7 @@ export class ImmersiveSessionsController {
     const nodeId = text(body?.nodeId, 'nodeId', MAX_ID)
     const questionText = text(body?.questionText, 'questionText', MAX_QUESTION, 0)
     const durationSeconds = durationOf(body?.durationSeconds)
-    await this.limit(req, 'immersive-response')
+    await this.limit(req, 'immersive-response', ANSWERS_PER_DAY)
     try {
       // Save immediately so the frontend can navigate without waiting for Whisper
       const response = await this.service.createResponse(

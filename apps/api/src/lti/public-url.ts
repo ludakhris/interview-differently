@@ -1,3 +1,4 @@
+import { lookup } from 'node:dns/promises'
 import { BadRequestException } from '@nestjs/common'
 
 /**
@@ -72,7 +73,8 @@ function internalIpv6(b: number[]): boolean {
 /**
  * Whether a hostname points inside the network rather than at a public tool: localhost, a
  * private, link-local or reserved address (IPv4, IPv6, or IPv6 wrapping an IPv4), or a name that
- * only resolves internally. (A public name that resolves to a private address is not caught.)
+ * only resolves internally. A public name that resolves to a private address is caught when the request
+ * is made (`publicFetch`).
  */
 export function internalHost(hostname: string): boolean {
   const host = hostname
@@ -117,4 +119,28 @@ export function publicHttpsUrl(v: unknown, field: string): string {
     return bad(`${field} must point at a public address, not one inside the network`)
   if (u.username || u.password) return bad(`${field} must not contain a login`)
   return raw
+}
+
+/**
+ * `fetch` for an address another party gave us: the host's addresses are looked up first, and a host that
+ * resolves inside the network is refused (outside development, where a local tool is allowed).
+ */
+export const publicFetch: typeof fetch = async (input, init) => {
+  const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input : input.url)
+  const devLocal = process.env.NODE_ENV !== 'production' && LOCAL_HOSTS.includes(url.hostname)
+  // this API's own addresses (the built-in platform) come from its configuration, not from another party
+  const own = [process.env.LTI_API_BASE, process.env.LTI_PLATFORM_ISSUER].some((v) => {
+    try {
+      return !!v && new URL(v).hostname === url.hostname
+    } catch {
+      return false
+    }
+  })
+  if (!devLocal && !own) {
+    const host = url.hostname.replace(/^\[|\]$/g, '')
+    const addresses = await lookup(host, { all: true, verbatim: true })
+    if (internalHost(host) || addresses.some((a) => internalHost(a.address)))
+      throw new Error('The address points inside the network')
+  }
+  return fetch(input, init)
 }

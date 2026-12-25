@@ -28,6 +28,7 @@ const clerk = {
   getRole: async (userId: string) =>
     Object.values(TOKENS).find((t) => t.userId === userId)?.role ?? null,
   isAdmin: async () => false,
+  getAdminInstitutions: async (userId: string) => INSTITUTIONS_OF[userId] ?? null,
 }
 const prisma = {
   membership: {

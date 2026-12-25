@@ -188,6 +188,35 @@ export class ClerkService {
     await client.users.updateUserMetadata(userId, { publicMetadata: { role } })
   }
 
+  /**
+   * The institutions an institution-admin was given when promoted (`publicMetadata.adminInstitutionIds`), or
+   * null when none were recorded (someone promoted before the list was kept) or Clerk cannot be reached.
+   */
+  async getAdminInstitutions(userId: string): Promise<string[] | null> {
+    const client = this.clientFor('interview')
+    if (!client) return null
+    try {
+      const user = await client.users.getUser(userId)
+      const ids = (user.publicMetadata as { adminInstitutionIds?: unknown } | null)
+        ?.adminInstitutionIds
+      return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : null
+    } catch (err) {
+      this.logger.warn(
+        `Failed to fetch Clerk user ${userId}: ${err instanceof Error ? err.message : 'unknown'}`
+      )
+      return null
+    }
+  }
+
+  /** Records the institutions an institution-admin may manage (null clears it). Other metadata is kept. */
+  async setAdminInstitutions(userId: string, institutionIds: string[] | null): Promise<void> {
+    const client = this.clientFor('interview')
+    if (!client) throw new Error('Clerk secret key not set')
+    await client.users.updateUserMetadata(userId, {
+      publicMetadata: { adminInstitutionIds: institutionIds },
+    })
+  }
+
   /** One user as the admin tool shows it, or null if Clerk does not know them. */
   async getUserSummary(
     userId: string,
